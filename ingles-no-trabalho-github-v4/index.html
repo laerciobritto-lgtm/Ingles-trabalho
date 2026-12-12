@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inglês no Trabalho</title>
+<meta name="claude:search" content="App de estudo de inglês para profissionais, com sessão diária de 20 minutos: ouvir uma conversa de trabalho, repetir e gravar a pronúncia, gramática na frase, tradução de ida e volta e revisão espaçada. Tem trilha por situações de empresa como reuniões, ligações e e-mails, biblioteca de gramática, lista de frases e progresso. Visual limpo, branco e azul, com menu inferior. Inclui um painel do tutor: o responsável libera ou bloqueia o acesso dos alunos, acompanha a frequência, os acertos e erros por exercício e por regra de gramática, avalia cada aluno e tira relatórios para copiar, baixar em planilha ou mandar por e-mail.">
+<meta name="description" content="Inglês para o dia a dia na empresa: 20 minutos por dia de conversa, pronúncia, gramática e revisão.">
+<meta name="theme-color" content="#0a5cff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inglês">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app"><main class="auth"><p>Carregando o Inglês no Trabalho…</p></main></div>
+<script src="firebase-config.js"></script>
+<script src="content.js"></script>
+<script src="auth.js"></script>
+<script src="tutor.js"></script>
+<script src="app.js"></script>
+<script>
+/* Se o app não começar em 15 segundos (arquivo faltando ou internet fraca), mostra um aviso em vez de ficar carregando. */
+setTimeout(function () {
+  if (window.__app) return;
+  document.getElementById('app').innerHTML = '<main class="auth"><p><b>O app não conseguiu abrir.</b></p><p>Confira a internet e toque em Tentar de novo. Se continuar assim, avise quem cuida do app: pode faltar algum arquivo no site.</p><p><button onclick="location.reload()" style="font:inherit;padding:12px 18px;border-radius:12px;border:0;background:#0a5cff;color:#fff">Tentar de novo</button></p></main>';
+}, 15000);
+</script>
+</body>
+</html>
