@@ -199,6 +199,7 @@ input.in:focus,textarea.in:focus,select.in:focus{border-color:var(--blue);outlin
 
 /* painel do tutor */
 .tabs nav.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tabs nav.t4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .stu{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
 .stu .nm{font-weight:800;font-size:18px}
 .dots{display:flex;gap:4px;justify-self:end}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--green)}

@@ -57,10 +57,12 @@ window.Tutor = (function () {
 
   /* ---------- telas ---------- */
   function shell(content) {
-    const tabs = [['alunos', 'Alunos', U.ICON.people], ['relatorio', 'Relatório', U.ICON.chart], ['conta', 'Conta', U.ICON.gear]];
+    const tabs = [['alunos', 'Alunos', U.ICON.people], ['relatorio', 'Relatório', U.ICON.chart], ['estudar', 'Estudar', U.ICON.book], ['conta', 'Conta', U.ICON.gear]];
     const cur = T.view === 'aluno' ? 'alunos' : T.view;
-    U.app().innerHTML = '<main class="wrap">' + content + '</main><div class="tabs"><nav class="t3" aria-label="Menu do tutor">' +
-      tabs.map(t => '<a class="tab" href="#' + t[0] + '" data-a="t-tab" data-v="' + t[0] + '" ' + (cur === t[0] ? 'aria-current="page"' : '') + '>' + t[2] + '<span>' + t[1] + '</span></a>').join('') + '</nav></div>';
+    U.app().innerHTML = '<main class="wrap">' + content + '</main><div class="tabs"><nav class="t4" aria-label="Menu do tutor">' +
+      tabs.map(t => t[0] === 'estudar'
+        ? '<a class="tab" href="#hoje" data-a="t-student">' + t[2] + '<span>' + t[1] + '</span></a>'
+        : '<a class="tab" href="#' + t[0] + '" data-a="t-tab" data-v="' + t[0] + '" ' + (cur === t[0] ? 'aria-current="page"' : '') + '>' + t[2] + '<span>' + t[1] + '</span></a>').join('') + '</nav></div>';
   }
   const seg = (a, cur, opts) => '<div class="seg">' + opts.map(o => '<button aria-pressed="' + (cur === o[0]) + '" data-a="' + a + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>';
   const perSeg = () => seg('t-per', T.per, [[7, 'Semana'], [30, 'Mês']]);
