@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.3.4';
+const VERSION = '0.3.5';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -373,14 +373,26 @@ function pronBlock(target, P, ctx) {
   return '<div class="center mt"><button class="mic" data-a="pron-go" data-ctx="' + ctx + '" aria-label="Gravar">' + ICON.mic + '</button><p class="muted">Toque e fale a frase</p></div>';
 }
 /* grava e, se houver reconhecimento de fala, dá a nota */
+/* No celular (Android e iPhone), o microfone só atende um de cada vez: se o app grava, o
+   reconhecimento de fala fica sem som e não dá nota. Por isso, no celular, o app só reconhece. */
+const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));
+function srWhy(code, gravou) {
+  const ouvir = gravou ? ' Ouça a sua voz e compare.' : ' Compare pelo ouvido.';
+  if (code === 'not-allowed' || code === 'service-not-allowed') return 'O microfone está bloqueado para o app. Libere o microfone nas permissões do app ou do Chrome para ter a nota.';
+  if (code === 'no-speech') return 'Não ouvi a sua voz. Toque no microfone e fale logo em seguida, perto do celular.';
+  if (code === 'audio-capture') return 'Outro app está usando o microfone. Feche-o e tente de novo.';
+  if (code === 'network') return 'O reconhecimento de fala precisa de internet.' + ouvir;
+  return 'O reconhecimento de fala não respondeu agora.' + ouvir;
+}
 async function pronGo(target, holder) {
   stopSpeak();
   const P = { phase: 'rec' }; holder.P = P; route();
-  const recOK = await recStart();
+  const recOK = (SR && MOBILE) ? false : await recStart();
   let heard = null, why = '';
   if (SR) {
-    try { heard = await listen(); if (!heard.length) { heard = null; why = 'Não deu para ouvir a sua voz. Ouça a gravação e compare.'; } }
-    catch (e) { heard = null; why = e.message === 'not-allowed' ? 'O microfone está bloqueado. Libere nas configurações do navegador para ter a nota.' : 'O reconhecimento de fala não respondeu agora (precisa de internet). Compare pelo ouvido.'; }
+    try { heard = await listen(); if (!heard.length) { heard = null; why = srWhy('no-speech', recOK); } }
+    catch (e) { heard = null; why = srWhy(e.message, recOK); }
   } else if (recOK) {
     await new Promise(r => { Rec.stopWait = r; setTimeout(r, 12000); });
     why = 'Este navegador não dá nota de pronúncia. Ouça a sua voz e compare.';
