@@ -1,4 +1,5 @@
-/* Conteúdo da trilha base: 7 módulos de trabalho, 14 diálogos, 14 regras de gramática.
+/* Conteúdo fixo, sem IA: 4 trilhas (Básico, Intermediário, Avançado, Fluência e conversação),
+   17 módulos de trabalho, 34 diálogos e 34 regras. A Revisão geral reaproveita as lições já feitas.
    Cada diálogo: falas (s = quem fala), frases para repetir (repeat) e para ida e volta (round),
    regra de gramática da sessão (g) e a fala onde ela aparece (gLine, gMark). */
 window.CONTENT = (function () {
@@ -9,7 +10,27 @@ window.CONTENT = (function () {
     { id: 4, name: 'Ligações e videochamadas', desc: 'Problemas de áudio e confirmar o que entendeu', sit: 'ligacoes' },
     { id: 5, name: 'E-mail e chat', desc: 'Pedir algo, cobrar retorno, combinar prazo', sit: 'email' },
     { id: 6, name: 'Apresentações', desc: 'Mostrar números, explicar um gráfico', sit: 'apresentacoes' },
-    { id: 7, name: 'Problemas e negociação', desc: 'Avisar atraso, pedir ajuda, propor solução', sit: 'problemas' }
+    { id: 7, name: 'Problemas e negociação', desc: 'Avisar atraso, pedir ajuda, propor solução', sit: 'problemas' },
+    { id: 8, track: 'inter', name: 'Reuniões e mudanças', desc: 'Contar o que aconteceu e comparar antes e agora', sit: 'reunioes' },
+    { id: 9, track: 'inter', name: 'Projetos e status', desc: 'Dizer em que está trabalhando e o que já foi feito', sit: 'email' },
+    { id: 10, track: 'inter', name: 'Clientes e propostas', desc: 'Explicar um serviço e negociar com hipóteses', sit: 'ligacoes' },
+    { id: 11, track: 'inter', name: 'Recados e regras', desc: 'Contar o que alguém disse e falar de obrigações', sit: 'problemas' },
+    { id: 12, track: 'avanc', name: 'Negociação e lições aprendidas', desc: 'Analisar o que deu errado e o que mudar', sit: 'problemas' },
+    { id: 13, track: 'avanc', name: 'Estratégia e resultados', desc: 'Apresentar previsões e destacar resultados', sit: 'apresentacoes' },
+    { id: 14, track: 'avanc', name: 'Comunicação diplomática', desc: 'Dar notícias difíceis e fazer deduções', sit: 'reunioes' },
+    { id: 15, track: 'flu', name: 'Conversas do dia a dia', desc: 'Reagir, mostrar interesse e contar histórias', sit: 'informal' },
+    { id: 16, track: 'flu', name: 'Opinião e debate', desc: 'Dar opinião, concordar e discordar com tato', sit: 'reunioes' },
+    { id: 17, track: 'flu', name: 'Pensar em voz alta', desc: 'Ganhar tempo, reformular e confirmar', sit: 'ligacoes' }
+  ];
+  modules.forEach(m => { if (!m.track) m.track = 'base'; });
+
+  /* Trilhas. Todas ficam abertas para todos; o teste de entrada só recomenda por onde começar. */
+  const tracks = [
+    { id: 'base', name: 'Básico', desc: 'Apresentar-se, reuniões, ligações, e-mail e números' },
+    { id: 'inter', name: 'Intermediário', desc: 'Status de projetos, clientes, recados e regras' },
+    { id: 'avanc', name: 'Avançado', desc: 'Negociação, estratégia e comunicação diplomática' },
+    { id: 'flu', name: 'Fluência e conversação', desc: 'Conversas mais longas, opinião e debate' },
+    { id: 'rev', name: 'Revisão geral', desc: 'Repete as lições que você já fez, primeiro as das regras com mais erros' }
   ];
 
   const situations = [
@@ -167,8 +188,266 @@ window.CONTENT = (function () {
         L('A', 'Good idea. They might accept that.', 'Boa ideia. Eles podem aceitar isso.'),
         L('B', 'You might also ask for faster delivery.', 'Você também poderia pedir uma entrega mais rápida.'),
         L('A', "Thanks, that's really helpful.", 'Obrigado, isso ajuda muito.')
-      ], repeat: [0, 2, 3, 4, 6], round: [2, 3, 4, 5] }
+      ], repeat: [0, 2, 3, 4, 6], round: [2, 3, 4, 5] },
+
+    /* ---------- trilha Intermediário ---------- */
+    { id: 'i8a', module: 8, title: 'Contar o que aconteceu na reunião', g: 'g15', gLine: 1, gMark: 'were discussing',
+      lines: [
+        L('A', 'Sorry I missed the meeting. What happened?', 'Desculpe, perdi a reunião. O que aconteceu?'),
+        L('B', 'We were discussing the budget when the director joined.', 'Estávamos discutindo o orçamento quando a diretora entrou.'),
+        L('A', 'Did she say anything about the new project?', 'Ela falou alguma coisa sobre o projeto novo?'),
+        L('B', 'Yes. She was looking at the numbers and asked a lot of questions.', 'Sim. Ela estava olhando os números e fez muitas perguntas.'),
+        L('A', 'Were people worried?', 'O pessoal ficou preocupado?'),
+        L('B', 'A little. But in the end, we agreed on a plan.', 'Um pouco. Mas no fim, chegamos a um plano.'),
+        L('A', 'Good. Could you send me the notes?', 'Ótimo. Você pode me mandar as anotações?')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 2, 3, 5] },
+    { id: 'i8b', module: 8, title: 'Como era antes e como é agora', g: 'g16', gLine: 1, gMark: 'used to approve',
+      lines: [
+        L('A', 'This process looks much simpler now.', 'Este processo parece bem mais simples agora.'),
+        L('B', 'It is. We used to approve every order by email.', 'É mesmo. Nós aprovávamos cada pedido por e-mail.'),
+        L('A', 'That took a long time, right?', 'Isso demorava muito, né?'),
+        L('B', 'Yes. Some orders used to wait for three days.', 'Sim. Alguns pedidos ficavam esperando três dias.'),
+        L('A', 'And how does it work now?', 'E como funciona agora?'),
+        L('B', 'Now the system approves small orders automatically.', 'Agora o sistema aprova pedidos pequenos automaticamente.'),
+        L('A', "Great. I didn't use to like this process, but now I do.", 'Ótimo. Eu não gostava desse processo, mas agora gosto.')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 3, 4, 5] },
+    { id: 'i9a', module: 9, title: 'Explicar em que você está trabalhando', g: 'g17', gLine: 1, gMark: "I've been working",
+      lines: [
+        L('A', 'You look busy. What are you working on?', 'Você parece ocupado. Em que está trabalhando?'),
+        L('B', "I've been working on the new pricing model all week.", 'Estou trabalhando no novo modelo de preços a semana toda.'),
+        L('A', 'How is it going?', 'Como está indo?'),
+        L('B', "Pretty well. We've been testing it with two clients.", 'Bem. Estamos testando com dois clientes.'),
+        L('A', 'When do you expect to finish?', 'Quando você espera terminar?'),
+        L('B', 'Probably next Friday, if the data is ready.', 'Provavelmente na sexta que vem, se os dados estiverem prontos.'),
+        L('A', 'Let me know if you need any help.', 'Me avise se precisar de ajuda.')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 2, 3, 5] },
+    { id: 'i9b', module: 9, title: 'Informar o que já foi feito', g: 'g18', gLine: 1, gMark: 'was shipped',
+      lines: [
+        L('A', 'Is there any news about the Lima order?', 'Alguma novidade sobre o pedido de Lima?'),
+        L('B', 'Yes. The order was shipped yesterday afternoon.', 'Sim. O pedido foi enviado ontem à tarde.'),
+        L('A', 'Great. Was the invoice sent too?', 'Ótimo. A fatura também foi enviada?'),
+        L('B', 'Not yet. It will be sent by finance today.', 'Ainda não. Vai ser enviada pelo financeiro hoje.'),
+        L('A', 'And the client? Have they been informed?', 'E o cliente? Já foi informado?'),
+        L('B', 'Yes, they were informed this morning.', 'Sim, foi informado hoje de manhã.'),
+        L('A', 'Perfect. Thanks for the update.', 'Perfeito. Obrigado pela atualização.')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 2, 3, 4] },
+    { id: 'i10a', module: 10, title: 'Explicar um serviço ao cliente', g: 'g19', gLine: 1, gMark: 'that tracks',
+      lines: [
+        L('A', 'Could you tell me more about this service?', 'Você poderia me falar mais sobre este serviço?'),
+        L('B', "Sure. It's a tool that tracks every delivery in real time.", 'Claro. É uma ferramenta que acompanha cada entrega em tempo real.'),
+        L('A', 'Who uses it on your side?', 'Quem usa do lado de vocês?'),
+        L('B', 'The analysts who plan the routes use it every day.', 'Os analistas que planejam as rotas usam todos os dias.'),
+        L('A', 'And can my team see the reports?', 'E o meu time pode ver os relatórios?'),
+        L('B', 'Yes. You get a dashboard which shows all your orders.', 'Sim. Vocês recebem um painel que mostra todos os seus pedidos.'),
+        L('A', 'That sounds useful. Can we try it for a month?', 'Parece útil. Podemos testar por um mês?')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 3, 5, 6] },
+    { id: 'i10b', module: 10, title: 'Negociar com hipóteses', g: 'g20', gLine: 1, gMark: 'If you signed for two years, we would give',
+      lines: [
+        L('A', 'Your price is a bit high for us.', 'O seu preço está um pouco alto para nós.'),
+        L('B', 'I understand. If you signed for two years, we would give you a discount.', 'Entendo. Se vocês assinassem por dois anos, daríamos um desconto.'),
+        L('A', 'How much would it be?', 'De quanto seria?'),
+        L('B', 'It would be around ten percent.', 'Seria em torno de dez por cento.'),
+        L('A', 'If we had a bigger budget, we would sign today.', 'Se tivéssemos um orçamento maior, assinaríamos hoje.'),
+        L('B', 'Let me talk to my manager and see what we can do.', 'Vou falar com o meu gestor e ver o que podemos fazer.'),
+        L('A', "Great. I'll wait for your answer.", 'Ótimo. Fico aguardando a sua resposta.')
+      ], repeat: [0, 1, 3, 4, 5], round: [1, 2, 3, 4] },
+    { id: 'i11a', module: 11, title: 'Contar o que alguém disse', g: 'g21', gLine: 1, gMark: 'said that the parts were ready',
+      lines: [
+        L('A', 'Did you talk to the supplier?', 'Você falou com o fornecedor?'),
+        L('B', 'Yes. He said that the parts were ready.', 'Sim. Ele disse que as peças estavam prontas.'),
+        L('A', 'And what about the delivery date?', 'E a data de entrega?'),
+        L('B', 'He told me they would arrive on Thursday.', 'Ele me disse que chegariam na quinta-feira.'),
+        L('A', 'Did he mention the price?', 'Ele falou do preço?'),
+        L('B', 'He said he would send a new quote today.', 'Ele disse que mandaria uma cotação nova hoje.'),
+        L('A', 'Good. Please forward it to me when it arrives.', 'Bom. Por favor, me encaminhe quando chegar.')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 3, 5, 6] },
+    { id: 'i11b', module: 11, title: 'Regras e obrigações no trabalho', g: 'g22', gLine: 1, gMark: 'have to finish',
+      lines: [
+        L('A', "It's my first week. Is there anything I need to do today?", 'É a minha primeira semana. Tem algo que eu preciso fazer hoje?'),
+        L('B', 'Yes. You have to finish the safety training.', 'Sim. Você precisa terminar o treinamento de segurança.'),
+        L('A', 'Do I have to come to the office every day?', 'Eu preciso vir ao escritório todo dia?'),
+        L('B', "No, you don't have to. You can work from home on Fridays.", 'Não, não precisa. Você pode trabalhar de casa às sextas.'),
+        L('A', 'Good to know. Anything else?', 'Bom saber. Mais alguma coisa?'),
+        L('B', "You must wear your badge in the factory. It's a rule.", 'Você tem que usar o crachá na fábrica. É uma regra.'),
+        L('A', 'Got it. Thanks for explaining.', 'Entendi. Obrigado por explicar.')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 2, 3, 5] },
+
+    /* ---------- trilha Avançado ---------- */
+    { id: 'a12a', module: 12, title: 'Analisar um negócio que deu errado', g: 'g23', gLine: 1, gMark: 'If we had answered faster, we would have kept',
+      lines: [
+        L('A', 'We lost the contract with the Chilean client.', 'Perdemos o contrato com o cliente chileno.'),
+        L('B', 'I know. If we had answered faster, we would have kept it.', 'Eu sei. Se tivéssemos respondido mais rápido, teríamos mantido o contrato.'),
+        L('A', 'Do you think the price was the problem?', 'Você acha que o problema foi o preço?'),
+        L('B', "Partly. They wouldn't have left if we had offered more flexible terms.", 'Em parte. Eles não teriam saído se tivéssemos oferecido condições mais flexíveis.'),
+        L('A', 'What can we learn from this?', 'O que podemos aprender com isso?'),
+        L('B', 'We need a faster approval process for key accounts.', 'Precisamos de um processo de aprovação mais rápido para clientes-chave.'),
+        L('A', "Agreed. Let's put that on the agenda for Monday.", 'Concordo. Vamos colocar isso na pauta de segunda.')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 3, 5, 6] },
+    { id: 'a12b', module: 12, title: 'Lamentar e propor mudanças', g: 'g24', gLine: 1, gMark: 'I wish we had prepared',
+      lines: [
+        L('A', 'How was the negotiation?', 'Como foi a negociação?'),
+        L('B', 'Difficult. I wish we had prepared better data.', 'Difícil. Queria que tivéssemos preparado dados melhores.'),
+        L('A', 'What was missing?', 'O que faltou?'),
+        L('B', "They asked about costs per region, and we didn't have them.", 'Eles perguntaram dos custos por região, e não tínhamos.'),
+        L('A', 'I wish the finance team were more involved in these meetings.', 'Queria que o time de finanças participasse mais dessas reuniões.'),
+        L('B', 'Me too. If only we had more time before the next round.', 'Eu também. Se ao menos tivéssemos mais tempo antes da próxima rodada.'),
+        L('A', "Let's ask finance to join the next call.", 'Vamos pedir para o financeiro entrar na próxima chamada.')
+      ], repeat: [0, 1, 3, 4, 5], round: [1, 3, 4, 5] },
+    { id: 'a13a', module: 13, title: 'Apresentar a estratégia à diretoria', g: 'g25', gLine: 2, gMark: 'It is expected that',
+      lines: [
+        L('A', 'Thank you all for coming. Let me present our strategy for next year.', 'Obrigado a todos por virem. Vou apresentar a nossa estratégia para o próximo ano.'),
+        L('B', 'What are the main assumptions?', 'Quais são as principais premissas?'),
+        L('A', 'It is expected that demand will grow by eight percent.', 'Espera-se que a demanda cresça oito por cento.'),
+        L('B', 'Is that a conservative estimate?', 'É uma estimativa conservadora?'),
+        L('A', 'Yes. It is believed that the market will recover in the second half.', 'Sim. Acredita-se que o mercado vá se recuperar no segundo semestre.'),
+        L('B', 'And what are the risks?', 'E quais são os riscos?'),
+        L('A', 'The main risk is that costs are said to be rising faster than prices.', 'O principal risco é que, segundo dizem, os custos estão subindo mais rápido que os preços.')
+      ], repeat: [0, 2, 4, 5, 6], round: [0, 2, 3, 4] },
+    { id: 'a13b', module: 13, title: 'Dar ênfase aos resultados', g: 'g26', gLine: 1, gMark: 'Not only did we cut costs',
+      lines: [
+        L('A', 'How did the new warehouse perform this quarter?', 'Como foi o desempenho do armazém novo neste trimestre?'),
+        L('B', 'Very well. Not only did we cut costs, but we also improved delivery times.', 'Muito bem. Não só cortamos custos, como também melhoramos os prazos de entrega.'),
+        L('A', "That's impressive. Were there any problems?", 'Impressionante. Teve algum problema?'),
+        L('B', 'Rarely have we seen such a smooth launch.', 'Raramente vimos um lançamento tão tranquilo.'),
+        L('A', 'What made the difference?', 'O que fez a diferença?'),
+        L('B', 'Never before had the teams planned together so early.', 'Nunca antes os times tinham planejado juntos tão cedo.'),
+        L('A', 'We should use the same approach in the next project.', 'Devíamos usar a mesma abordagem no próximo projeto.')
+      ], repeat: [0, 1, 3, 5, 6], round: [1, 2, 3, 6] },
+    { id: 'a14a', module: 14, title: 'Dar uma notícia difícil com diplomacia', g: 'g27', gLine: 2, gMark: 'It seems that we might need',
+      lines: [
+        L('A', 'Could we talk about the project timeline?', 'Podemos conversar sobre o cronograma do projeto?'),
+        L('B', 'Of course. Is there a problem?', 'Claro. Tem algum problema?'),
+        L('A', 'It seems that we might need two more weeks.', 'Parece que talvez a gente precise de mais duas semanas.'),
+        L('B', "That's not good news. What happened?", 'Não é uma boa notícia. O que aconteceu?'),
+        L('A', 'To be honest, the scope was slightly bigger than we expected.', 'Para ser sincero, o escopo era um pouco maior do que esperávamos.'),
+        L('B', 'I see. What do you suggest?', 'Entendo. O que você sugere?'),
+        L('A', "I'd suggest delivering the main features first and the rest later.", 'Eu sugeriria entregar as funções principais primeiro e o resto depois.')
+      ], repeat: [0, 2, 4, 5, 6], round: [2, 3, 4, 6] },
+    { id: 'a14b', module: 14, title: 'Deduzir o que aconteceu', g: 'g28', gLine: 1, gMark: 'must have been',
+      lines: [
+        L('A', "The client hasn't replied to any of our emails.", 'O cliente não respondeu nenhum dos nossos e-mails.'),
+        L('B', 'They must have been very busy with the year-end closing.', 'Eles devem ter estado muito ocupados com o fechamento do ano.'),
+        L('A', 'Or our message might have gone to spam.', 'Ou a nossa mensagem pode ter caído no spam.'),
+        L('B', "That's possible. They can't have ignored us on purpose.", 'É possível. Eles não podem ter nos ignorado de propósito.'),
+        L('A', 'Should I call them?', 'Devo ligar para eles?'),
+        L('B', 'Yes. A call might be the quickest way to find out.', 'Sim. Uma ligação pode ser o jeito mais rápido de descobrir.'),
+        L('A', "OK, I'll call their manager this afternoon.", 'Certo, vou ligar para a gerente deles hoje à tarde.')
+      ], repeat: [0, 1, 2, 3, 6], round: [1, 2, 3, 5] },
+
+    /* ---------- trilha Fluência e conversação ---------- */
+    { id: 'f15a', module: 15, title: 'Conversa no café antes da reunião', g: 'g29', gLine: 2, gMark: 'That sounds',
+      lines: [
+        L('A', 'Hey, how was your trip to São Paulo?', 'Oi, como foi a sua viagem para São Paulo?'),
+        L('B', 'Busy, but good. I visited three clients in two days.', 'Corrida, mas boa. Visitei três clientes em dois dias.'),
+        L('A', 'Really? That sounds exhausting.', 'Sério? Parece cansativo.'),
+        L('B', 'It was. But one of them wants to double the order.', 'Foi. Mas um deles quer dobrar o pedido.'),
+        L('A', 'No way! How come?', 'Não acredito! Como assim?'),
+        L('B', 'They opened two new stores and need more stock.', 'Eles abriram duas lojas novas e precisam de mais estoque.'),
+        L('A', "That's great news. What happens next?", 'Que ótima notícia. O que acontece agora?'),
+        L('B', "I'm going to send them a proposal tomorrow.", 'Vou mandar uma proposta para eles amanhã.'),
+        L('A', 'Nice. Tell me more after the meeting.', 'Legal. Me conta mais depois da reunião.')
+      ], repeat: [0, 2, 4, 6, 8], round: [1, 3, 5, 7] },
+    { id: 'f15b', module: 15, title: 'Contar uma história de trabalho', g: 'g30', gLine: 3, gMark: 'after that',
+      lines: [
+        L('A', 'So, how did the audit go?', 'E aí, como foi a auditoria?'),
+        L('B', 'Well, first they checked all our invoices.', 'Bem, primeiro eles conferiram todas as nossas faturas.'),
+        L('A', 'Did they find anything?', 'Encontraram alguma coisa?'),
+        L('B', 'Then they found a small error in March, and after that they wanted to see every month.', 'Depois acharam um pequeno erro em março, e aí quiseram ver todos os meses.'),
+        L('A', 'Oh no. That must have taken hours.', 'Ah, não. Isso deve ter levado horas.'),
+        L('B', 'It did. Meanwhile, the rest of the team kept working.', 'Levou. Enquanto isso, o resto do time continuou trabalhando.'),
+        L('A', 'And how did it end?', 'E como terminou?'),
+        L('B', 'In the end, everything was fine. The error was only fifty dollars.', 'No fim, deu tudo certo. O erro era só de cinquenta dólares.'),
+        L('A', 'What a relief!', 'Que alívio!')
+      ], repeat: [1, 3, 5, 7, 8], round: [1, 3, 5, 7] },
+    { id: 'f16a', module: 16, title: 'Dar opinião numa discussão', g: 'g31', gLine: 1, gMark: 'In my opinion',
+      lines: [
+        L('A', 'What do you think about moving the team to the new office?', 'O que você acha de mudar o time para o escritório novo?'),
+        L('B', "In my opinion, it's a good idea. The space is much better.", 'Na minha opinião, é uma boa ideia. O espaço é bem melhor.'),
+        L('A', "But it's farther from the city center.", 'Mas é mais longe do centro.'),
+        L('B', "That's true. As far as I know, there is a bus that stops right in front.", 'É verdade. Pelo que eu sei, tem um ônibus que para bem em frente.'),
+        L('A', "I'd say the commute is still a problem for some people.", 'Eu diria que o trajeto ainda é um problema para algumas pessoas.'),
+        L('B', 'Personally, I think we could offer a flexible schedule.', 'Pessoalmente, acho que poderíamos oferecer horário flexível.'),
+        L('A', 'That might work. It seems to me that people would accept that.', 'Isso pode funcionar. Me parece que o pessoal aceitaria.'),
+        L('B', "Let's suggest it to HR then.", 'Então vamos sugerir isso ao RH.'),
+        L('A', "Good idea. I'll write a short proposal.", 'Boa ideia. Vou escrever uma proposta curta.')
+      ], repeat: [1, 3, 4, 5, 6], round: [1, 3, 4, 5] },
+    { id: 'f16b', module: 16, title: 'Concordar e discordar com tato', g: 'g32', gLine: 1, gMark: 'I see your point, but',
+      lines: [
+        L('A', 'I think we should cancel the trade fair this year.', 'Acho que deveríamos cancelar a feira este ano.'),
+        L('B', "I see your point, but it's our best chance to meet new clients.", 'Entendo o seu ponto, mas é a nossa melhor chance de conhecer clientes novos.'),
+        L('A', "It's very expensive, though.", 'Mas é muito cara.'),
+        L('B', "You're right about the cost. Maybe we could share a stand with a partner.", 'Você tem razão sobre o custo. Talvez pudéssemos dividir um estande com um parceiro.'),
+        L('A', "I'm not sure about that. It might confuse visitors.", 'Não tenho certeza disso. Pode confundir os visitantes.'),
+        L('B', 'Fair enough. What if we just send a smaller team?', 'Justo. E se a gente mandar só um time menor?'),
+        L('A', "Exactly, that's what I was thinking.", 'Exatamente, era isso que eu estava pensando.'),
+        L('B', 'Great, so we agree. Two people instead of five.', 'Ótimo, então concordamos. Duas pessoas em vez de cinco.'),
+        L('A', 'Sounds good to me.', 'Por mim está ótimo.')
+      ], repeat: [1, 3, 4, 5, 6], round: [1, 3, 4, 5] },
+    { id: 'f17a', module: 17, title: 'Ganhar tempo para pensar', g: 'g33', gLine: 1, gMark: "That's a good question",
+      lines: [
+        L('A', 'So, can you give us a final price today?', 'Então, você pode nos dar um preço final hoje?'),
+        L('B', "That's a good question. Let me think about it for a second.", 'Boa pergunta. Deixa eu pensar um segundo.'),
+        L('A', 'Sure, take your time.', 'Claro, fique à vontade.'),
+        L('B', 'Well, it depends on the volume. How many units do you need?', 'Bem, depende do volume. De quantas unidades vocês precisam?'),
+        L('A', 'Around five thousand per month.', 'Cerca de cinco mil por mês.'),
+        L('B', "Let me see. For that volume, I'd need to check with my team.", 'Deixa eu ver. Para esse volume, eu precisaria confirmar com o meu time.'),
+        L('A', 'When can you get back to us?', 'Quando você consegue nos dar um retorno?'),
+        L('B', "I'll get back to you by tomorrow morning, if that's OK.", 'Te dou um retorno até amanhã de manhã, se estiver tudo bem.'),
+        L('A', "That's fine. We'll wait for your call.", 'Tudo bem. Vamos aguardar a sua ligação.')
+      ], repeat: [1, 3, 5, 6, 7], round: [1, 3, 5, 7] },
+    { id: 'f17b', module: 17, title: 'Reformular e confirmar o que entendeu', g: 'g34', gLine: 1, gMark: "So you're saying",
+      lines: [
+        L('A', 'We need to reduce the stock without hurting sales.', 'Precisamos reduzir o estoque sem prejudicar as vendas.'),
+        L('B', "So you're saying we should buy less but keep the best sellers?", 'Então você está dizendo que devemos comprar menos, mas manter os mais vendidos?'),
+        L('A', 'Exactly. In other words, focus on what sells.', 'Exatamente. Em outras palavras, focar no que vende.'),
+        L('B', 'Sorry, what do you mean by focus? Fewer products?', 'Desculpe, o que você quer dizer com focar? Menos produtos?'),
+        L('A', 'What I mean is fewer products in the warehouse, not in the catalog.', 'O que eu quero dizer é menos produtos no armazém, não no catálogo.'),
+        L('B', 'Got it. Let me make sure I understood: the catalog stays the same.', 'Entendi. Deixa eu ver se entendi: o catálogo continua o mesmo.'),
+        L('A', "That's right. Only the stock levels change.", 'Isso mesmo. Só os níveis de estoque mudam.'),
+        L('B', "OK. I'll prepare a list of products with low sales.", 'Certo. Vou preparar uma lista dos produtos com poucas vendas.'),
+        L('A', 'Perfect, thanks.', 'Perfeito, obrigado.')
+      ], repeat: [1, 2, 4, 5, 6], round: [1, 2, 4, 5] }
   ];
+
+  /* Vocabulário de cada lição: 5 palavras-chave do diálogo com a tradução no sentido usado. */
+  const V = s => s.split(' | ').map(p => p.split(' = '));
+  const vocab = {
+    m1a: V('team = time, equipe | suppliers = fornecedores | deliveries = entregas | usually = normalmente | office = escritório'),
+    m1b: V('long = muito tempo | current = atual | role = cargo, função | manager = gerente | company = empresa'),
+    m2a: V('weekend = fim de semana | went = foi | beach = praia | rested = descansou | watched = assistiu'),
+    m2b: V('first = primeira | building = prédio | beautiful = bonito | coffee = café | tea = chá'),
+    m3a: V('meeting = reunião | update = atualização | shipped = enviou | carrier = transportadora | late = atrasado'),
+    m3b: V('repeat = repetir | numbers = números | agree = concordar | summary = resumo | possible = possível'),
+    m4a: V('hear = ouvir | again = de novo | deadline = prazo | connection = conexão | slow = lento'),
+    m4b: V('truck = caminhão | arrive = chegar | driver = motorista | confirm = confirmar | afternoon = tarde'),
+    m5a: V('report = relatório | finish = terminar | include = incluir | sales = vendas | director = diretor'),
+    m5b: V('message = mensagem | delay = demora | busy = corrido | price = preço | questions = dúvidas'),
+    m6a: V('chart = gráfico | shows = mostra | routes = rotas | shorter = mais curtas | cheaper = mais barato'),
+    m6b: V('increased = aumentou | quarter = trimestre | costs = custos | results = resultados | clients = clientes'),
+    m7a: V('shipment = remessa | freight = frete | cost = custo | approve = aprovar | book = reservar'),
+    m7b: V('contract = contrato | supplier = fornecedor | longer = mais longo | exchange = troca | accept = aceitar'),
+    i8a: V('missed = perdi | happened = aconteceu | budget = orçamento | worried = preocupado | notes = anotações'),
+    i8b: V('process = processo | simpler = mais simples | approve = aprovar | orders = pedidos | automatically = automaticamente'),
+    i9a: V('busy = ocupado | pricing = preços | testing = testando | expect = esperar | help = ajuda'),
+    i9b: V('news = novidade | shipped = enviado | invoice = fatura | informed = informado | update = atualização'),
+    i10a: V('service = serviço | tool = ferramenta | tracks = acompanha | dashboard = painel | useful = útil'),
+    i10b: V('price = preço | signed = assinassem | discount = desconto | budget = orçamento | answer = resposta'),
+    i11a: V('supplier = fornecedor | parts = peças | date = data | quote = cotação | forward = encaminhar'),
+    i11b: V('week = semana | training = treinamento | safety = segurança | badge = crachá | factory = fábrica'),
+    a12a: V('lost = perdemos | kept = mantido | terms = condições | approval = aprovação | agenda = pauta'),
+    a12b: V('negotiation = negociação | prepared = preparado | missing = faltando | region = região | round = rodada'),
+    a13a: V('strategy = estratégia | assumptions = premissas | demand = demanda | estimate = estimativa | risks = riscos'),
+    a13b: V('warehouse = armazém | quarter = trimestre | improved = melhorou | launch = lançamento | approach = abordagem'),
+    a14a: V('timeline = cronograma | honest = sincero | scope = escopo | slightly = um pouco | suggest = sugerir'),
+    a14b: V('replied = respondeu | closing = fechamento | purpose = propósito | quickest = mais rápido | find out = descobrir'),
+    f15a: V('trip = viagem | exhausting = cansativo | double = dobrar | stores = lojas | proposal = proposta'),
+    f15b: V('audit = auditoria | invoices = faturas | error = erro | meanwhile = enquanto isso | relief = alívio'),
+    f16a: V('opinion = opinião | farther = mais longe | commute = trajeto | personally = pessoalmente | schedule = horário'),
+    f16b: V('trade fair = feira | point = ponto | expensive = cara | partner = parceiro | instead = em vez de'),
+    f17a: V('question = pergunta | depends = depende | units = unidades | thousand = mil | get back = dar um retorno'),
+    f17b: V('reduce = reduzir | stock = estoque | sales = vendas | catalog = catálogo | levels = níveis')
+  };
+  lessons.forEach(l => { l.vocab = vocab[l.id] || []; });
 
   const E = (en, pt) => ({ en, pt });
   const O = (pt, words, end) => ({ pt, words, end: end || '.' });
@@ -273,17 +552,174 @@ window.CONTENT = (function () {
       order: [O('Você deveria falar com o fornecedor.', ['You', 'should', 'talk', 'to', 'the', 'supplier']), O('O cliente pode mudar a data.', ['The', 'client', 'might', 'change', 'the', 'date'])],
       gap: [G('You ___ check the contract first.', ['should', 'should to', 'shoulds'], 'Você deveria conferir o contrato primeiro.'), G('The truck ___ arrive late today.', ['might', 'might to', 'mights'], 'O caminhão pode chegar atrasado hoje.')],
       fix: F('You should to call the client.', ['You should call the client.', 'You should calling the client.', 'You shoulds call the client.'], 'Você deveria ligar para o cliente.'),
-      speak: { pt: 'Dê um conselho a um colega sobre preparar a reunião.', model: 'You should prepare the slides today.' } }
+      speak: { pt: 'Dê um conselho a um colega sobre preparar a reunião.', model: 'You should prepare the slides today.' } },
+
+    /* ---------- Intermediário ---------- */
+    { id: 'g15', module: 8, title: 'Passado contínuo',
+      short: 'Use was ou were + verbo com -ing para algo que estava acontecendo no passado, muitas vezes quando outra coisa aconteceu: we were discussing the budget when she joined.',
+      ex: [E('We were discussing the budget when the director joined.', 'Estávamos discutindo o orçamento quando a diretora entrou.'), E('I was talking to a client when you called.', 'Eu estava falando com um cliente quando você ligou.'), E('They were waiting for the truck all morning.', 'Eles estavam esperando o caminhão a manhã toda.')],
+      order: [O('Eu estava trabalhando quando ele ligou.', ['I', 'was', 'working', 'when', 'he', 'called']), O('Nós estávamos revisando o relatório.', ['We', 'were', 'reviewing', 'the', 'report'])],
+      gap: [G('She ___ presenting when the power went out.', ['was', 'were', 'is'], 'Ela estava apresentando quando a luz acabou.'), G('We were ___ the numbers when you arrived.', ['checking', 'check', 'checked'], 'Estávamos conferindo os números quando você chegou.')],
+      fix: F('I was work when you called.', ['I was working when you called.', 'I were working when you called.', 'I working when you called.'], 'Eu estava trabalhando quando você ligou.'),
+      speak: { pt: 'Conte o que você estava fazendo quando o seu gestor chamou.', model: 'I was writing an email when my manager called.' } },
+    { id: 'g16', module: 8, title: 'Used to para o que era comum antes',
+      short: "Used to + verbo mostra algo que era comum antes e não é mais: we used to approve every order by email. Na negativa e na pergunta, fica use: didn't use to, did you use to?",
+      ex: [E('We used to approve every order by email.', 'Nós aprovávamos cada pedido por e-mail.'), E('I used to work in sales.', 'Eu trabalhava em vendas.'), E("We didn't use to have a system for this.", 'Nós não tínhamos um sistema para isso.')],
+      order: [O('Eu trabalhava no turno da noite.', ['I', 'used', 'to', 'work', 'the', 'night', 'shift']), O('Nós usávamos planilhas.', ['We', 'used', 'to', 'use', 'spreadsheets'])],
+      gap: [G('She ___ to manage the Rio office.', ['used', 'use', 'using'], 'Ela gerenciava o escritório do Rio.'), G("We didn't ___ to have meetings on Friday.", ['use', 'used', 'using'], 'Nós não tínhamos reuniões na sexta.')],
+      fix: F('I use to work in finance.', ['I used to work in finance.', 'I used to working in finance.', 'I was used work in finance.'], 'Eu trabalhava em finanças.'),
+      speak: { pt: 'Diga como era o seu trabalho antes.', model: 'I used to work in another company.' } },
+    { id: 'g17', module: 9, title: 'Present perfect contínuo',
+      short: "Have been ou has been + verbo com -ing mostra algo que começou no passado e continua até agora: I've been working on this all week.",
+      ex: [E("I've been working on the new pricing model all week.", 'Estou trabalhando no novo modelo de preços a semana toda.'), E("We've been testing it with two clients.", 'Estamos testando com dois clientes.'), E('She has been waiting for your answer since Monday.', 'Ela está esperando a sua resposta desde segunda.')],
+      order: [O('Estou estudando inglês há dois anos.', ['I', 'have', 'been', 'studying', 'English', 'for', 'two', 'years']), O('Eles estão esperando desde as nove.', ['They', 'have', 'been', 'waiting', 'since', 'nine'])],
+      gap: [G('We have ___ working on this project since May.', ['been', 'being', 'be'], 'Estamos trabalhando neste projeto desde maio.'), G('How long have you been ___ here?', ['waiting', 'waited', 'wait'], 'Há quanto tempo você está esperando aqui?')],
+      fix: F('I am working here since 2021.', ['I have been working here since 2021.', 'I have working here since 2021.', 'I been working here since 2021.'], 'Eu trabalho aqui desde 2021.'),
+      speak: { pt: 'Diga em que você está trabalhando nesta semana.', model: "I've been working on a new report this week." } },
+    { id: 'g18', module: 9, title: 'Voz passiva',
+      short: 'Quando o importante é o que aconteceu, e não quem fez, use be + particípio: the order was shipped. Para o futuro: it will be sent. Para dizer quem fez, use by.',
+      ex: [E('The order was shipped yesterday.', 'O pedido foi enviado ontem.'), E('The invoice will be sent by finance.', 'A fatura vai ser enviada pelo financeiro.'), E('The client has been informed.', 'O cliente já foi informado.')],
+      order: [O('O relatório foi enviado ontem.', ['The', 'report', 'was', 'sent', 'yesterday']), O('A reunião vai ser cancelada.', ['The', 'meeting', 'will', 'be', 'cancelled'])],
+      gap: [G('The goods were ___ last week.', ['delivered', 'deliver', 'delivering'], 'As mercadorias foram entregues semana passada.'), G('The contract ___ signed tomorrow.', ['will be', 'will', 'is be'], 'O contrato vai ser assinado amanhã.')],
+      fix: F('The order was ship yesterday.', ['The order was shipped yesterday.', 'The order shipped was yesterday.', 'The order were shipped yesterday.'], 'O pedido foi enviado ontem.'),
+      speak: { pt: 'Avise que o pedido foi enviado hoje.', model: 'The order was shipped today.' } },
+    { id: 'g19', module: 10, title: 'Who, which e that',
+      short: 'Para explicar quem ou o quê, junte as frases com who (pessoas), which (coisas) ou that (os dois): the analysts who plan the routes, a tool that tracks deliveries.',
+      ex: [E("It's a tool that tracks every delivery.", 'É uma ferramenta que acompanha cada entrega.'), E('The analysts who plan the routes use it every day.', 'Os analistas que planejam as rotas usam todos os dias.'), E('You get a dashboard which shows all your orders.', 'Vocês recebem um painel que mostra todos os seus pedidos.')],
+      order: [O('É um sistema que mostra os pedidos.', ['It', 'is', 'a', 'system', 'that', 'shows', 'the', 'orders']), O('Ela é a gerente que aprovou o projeto.', ['She', 'is', 'the', 'manager', 'who', 'approved', 'the', 'project'])],
+      gap: [G('The client ___ called you is on the phone.', ['who', 'which', 'what'], 'O cliente que ligou para você está no telefone.'), G('This is the report ___ shows the costs.', ['that', 'who', 'what'], 'Este é o relatório que mostra os custos.')],
+      fix: F('The supplier which called is from Chile.', ['The supplier who called is from Chile.', 'The supplier what called is from Chile.', 'The supplier whose called is from Chile.'], 'O fornecedor que ligou é do Chile.'),
+      speak: { pt: 'Explique o que faz uma ferramenta que você usa no trabalho.', model: 'We use a tool that tracks our sales.' } },
+    { id: 'g20', module: 10, title: 'Hipóteses com would',
+      short: 'Para algo imaginado ou pouco provável, use if + passado e would no resultado: if you signed for two years, we would give you a discount. No formal, use if I were.',
+      ex: [E('If you signed for two years, we would give you a discount.', 'Se vocês assinassem por dois anos, daríamos um desconto.'), E('If we had a bigger budget, we would sign today.', 'Se tivéssemos um orçamento maior, assinaríamos hoje.'), E('What would you do if the supplier closed?', 'O que você faria se o fornecedor fechasse?')],
+      order: [O('Se eu tivesse tempo, faria o curso.', ['If', 'I', 'had', 'time', 'I', 'would', 'take', 'the', 'course']), O('Seria mais barato se comprássemos mais.', ['It', 'would', 'be', 'cheaper', 'if', 'we', 'bought', 'more'])],
+      gap: [G('If we ___ more staff, we would finish sooner.', ['had', 'have', 'will have'], 'Se tivéssemos mais pessoas, terminaríamos antes.'), G('If the price were lower, we ___ buy more.', ['would', 'will', 'are'], 'Se o preço fosse menor, compraríamos mais.')],
+      fix: F('If I would have time, I would help you.', ['If I had time, I would help you.', 'If I have time, I would help you.', 'If I had time, I will help you.'], 'Se eu tivesse tempo, ajudaria você.'),
+      speak: { pt: 'Diga o que você faria se tivesse mais tempo no trabalho.', model: 'If I had more time, I would study more.' } },
+    { id: 'g21', module: 11, title: 'Contar o que alguém disse',
+      short: 'Para repetir o que alguém disse, use said that ou told me that e passe o verbo um tempo para trás: is vira was, will vira would. Say não leva pessoa depois; tell leva: he told me.',
+      ex: [E('He said that the parts were ready.', 'Ele disse que as peças estavam prontas.'), E('She told me they would arrive on Thursday.', 'Ela me disse que chegariam na quinta.'), E('The client said he needed more time.', 'O cliente disse que precisava de mais tempo.')],
+      order: [O('Ele disse que estava ocupado.', ['He', 'said', 'that', 'he', 'was', 'busy']), O('Ela me disse que ligaria amanhã.', ['She', 'told', 'me', 'she', 'would', 'call', 'tomorrow'])],
+      gap: [G('She said that the report ___ ready.', ['was', 'is being', 'be'], 'Ela disse que o relatório estava pronto.'), G('He ___ me that he would be late.', ['told', 'said', 'talked'], 'Ele me disse que ia se atrasar.')],
+      fix: F('He said me that he was busy.', ['He told me that he was busy.', 'He said me he is busy.', 'He told that me he was busy.'], 'Ele me disse que estava ocupado.'),
+      speak: { pt: 'Conte o que um cliente disse a você esta semana.', model: 'The client said that he was happy with the service.' } },
+    { id: 'g22', module: 11, title: "Have to, must e don't have to",
+      short: "Have to e must mostram obrigação: you have to finish the training. Don't have to quer dizer que não é preciso, e não que é proibido. Proibido é mustn't.",
+      ex: [E('You have to finish the safety training.', 'Você precisa terminar o treinamento de segurança.'), E("You don't have to come every day.", 'Você não precisa vir todo dia.'), E("You mustn't share your password.", 'Você não pode compartilhar a sua senha.')],
+      order: [O('Eu preciso terminar isto hoje.', ['I', 'have', 'to', 'finish', 'this', 'today']), O('Você não precisa vir amanhã.', ['You', "don't", 'have', 'to', 'come', 'tomorrow'])],
+      gap: [G('She ___ to work on Saturday this week.', ['has', 'have', 'must'], 'Ela precisa trabalhar no sábado esta semana.'), G("You ___ have to print it. A PDF is fine.", ["don't", "mustn't", "doesn't"], 'Você não precisa imprimir. Um PDF serve.')],
+      fix: F('He have to send the report today.', ['He has to send the report today.', 'He must to send the report today.', 'He has send the report today.'], 'Ele precisa enviar o relatório hoje.'),
+      speak: { pt: 'Diga uma coisa que você precisa fazer hoje no trabalho.', model: 'I have to call a supplier today.' } },
+
+    /* ---------- Avançado ---------- */
+    { id: 'g23', module: 12, title: 'Condicional do passado',
+      short: 'Para falar de algo que não aconteceu e do resultado que teria tido: if + had + particípio, e would have + particípio. If we had answered faster, we would have kept the client.',
+      ex: [E('If we had answered faster, we would have kept it.', 'Se tivéssemos respondido mais rápido, teríamos mantido o contrato.'), E("They wouldn't have left if we had offered better terms.", 'Eles não teriam saído se tivéssemos oferecido condições melhores.'), E('If I had known, I would have called you.', 'Se eu soubesse, teria ligado para você.')],
+      order: [O('Se tivéssemos planejado, teríamos economizado dinheiro.', ['If', 'we', 'had', 'planned', 'we', 'would', 'have', 'saved', 'money']), O('Eu teria ido se você tivesse me avisado.', ['I', 'would', 'have', 'gone', 'if', 'you', 'had', 'told', 'me'])],
+      gap: [G('If we had left earlier, we ___ have missed the flight.', ["wouldn't", "won't", "didn't"], 'Se tivéssemos saído mais cedo, não teríamos perdido o voo.'), G('If she ___ the email, she would have answered.', ['had seen', 'saw', 'has seen'], 'Se ela tivesse visto o e-mail, teria respondido.')],
+      fix: F('If I would have known, I would have helped.', ['If I had known, I would have helped.', 'If I knew, I would have help.', 'If I had knew, I would helped.'], 'Se eu soubesse, teria ajudado.'),
+      speak: { pt: 'Diga o que teria acontecido se o time tivesse começado antes.', model: 'If we had started earlier, we would have finished on time.' } },
+    { id: 'g24', module: 12, title: 'Wish e if only',
+      short: 'Para lamentar ou desejar algo diferente: I wish + passado para o presente (I wish we had more time) e I wish + had + particípio para o passado (I wish we had prepared better). If only é mais forte.',
+      ex: [E('I wish we had prepared better data.', 'Queria que tivéssemos preparado dados melhores.'), E('I wish the finance team were more involved.', 'Queria que o time de finanças participasse mais.'), E('If only we had more time.', 'Se ao menos tivéssemos mais tempo.')],
+      order: [O('Queria ter mais tempo.', ['I', 'wish', 'I', 'had', 'more', 'time']), O('Queria que tivéssemos falado antes.', ['I', 'wish', 'we', 'had', 'talked', 'earlier'])],
+      gap: [G('I wish I ___ the answer.', ['knew', 'know', 'will know'], 'Queria saber a resposta.'), G('I wish we had ___ the client earlier.', ['called', 'call', 'calling'], 'Queria que tivéssemos ligado para o cliente antes.')],
+      fix: F('I wish I can go to the meeting.', ['I wish I could go to the meeting.', 'I wish I will go to the meeting.', 'I wish I going to the meeting.'], 'Queria poder ir à reunião.'),
+      speak: { pt: 'Diga algo que você queria que fosse diferente no seu trabalho.', model: 'I wish we had more time for planning.' } },
+    { id: 'g25', module: 13, title: 'It is expected that',
+      short: 'Em apresentações e textos formais, use it is expected, it is believed ou it is said + that para trazer uma informação sem dizer quem a deu. Costs are said to be rising é a forma mais curta.',
+      ex: [E('It is expected that demand will grow by eight percent.', 'Espera-se que a demanda cresça oito por cento.'), E('It is believed that the market will recover.', 'Acredita-se que o mercado vá se recuperar.'), E('The project is expected to finish in May.', 'Espera-se que o projeto termine em maio.')],
+      order: [O('Espera-se que as vendas cresçam.', ['It', 'is', 'expected', 'that', 'sales', 'will', 'grow']), O('Acredita-se que o preço vá cair.', ['It', 'is', 'believed', 'that', 'the', 'price', 'will', 'fall'])],
+      gap: [G('It is ___ that the market will recover.', ['believed', 'believe', 'believing'], 'Acredita-se que o mercado vai se recuperar.'), G('The new plant is expected ___ open in June.', ['to', 'that', 'for'], 'Espera-se que a fábrica nova abra em junho.')],
+      fix: F('Is expected that demand will grow.', ['It is expected that demand will grow.', 'It expects that demand will grow.', 'It is expect that demand will grow.'], 'Espera-se que a demanda cresça.'),
+      speak: { pt: 'Apresente de forma formal uma previsão para o próximo ano.', model: 'It is expected that sales will grow next year.' } },
+    { id: 'g26', module: 13, title: 'Inversão para dar ênfase',
+      short: 'Para dar peso a uma frase, comece com not only, rarely ou never before e inverta o verbo, como numa pergunta: not only did we cut costs, but we also improved delivery times.',
+      ex: [E('Not only did we cut costs, but we also improved delivery times.', 'Não só cortamos custos, como também melhoramos os prazos de entrega.'), E('Rarely have we seen such a smooth launch.', 'Raramente vimos um lançamento tão tranquilo.'), E('Never before had the teams planned together so early.', 'Nunca antes os times tinham planejado juntos tão cedo.')],
+      order: [O('Raramente vimos um resultado tão bom.', ['Rarely', 'have', 'we', 'seen', 'such', 'a', 'good', 'result']), O('Não só terminamos cedo, como também gastamos menos.', ['Not', 'only', 'did', 'we', 'finish', 'early', 'but', 'we', 'also', 'spent', 'less'])],
+      gap: [G('Not only ___ we meet the deadline, but we also saved money.', ['did', 'we did', 'have'], 'Não só cumprimos o prazo, como também economizamos.'), G('Never before ___ the team worked so well together.', ['had', 'the team had', 'did'], 'Nunca antes o time tinha trabalhado tão bem junto.')],
+      fix: F('Not only we reduced costs, but we also grew.', ['Not only did we reduce costs, but we also grew.', 'Not only did we reduced costs, but we also grew.', 'Not only reduced we costs, but we also grew.'], 'Não só reduzimos custos, como também crescemos.'),
+      speak: { pt: 'Destaque dois bons resultados do seu time começando com not only.', model: 'Not only did we finish early, but we also spent less.' } },
+    { id: 'g27', module: 14, title: 'Suavizar a mensagem',
+      short: "Em notícias difíceis, suavize com it seems that, might, slightly, to be honest e I'd suggest. A mensagem é a mesma, mas soa mais diplomática. Depois de suggest, use o verbo com -ing.",
+      ex: [E('It seems that we might need two more weeks.', 'Parece que talvez a gente precise de mais duas semanas.'), E('To be honest, the scope was slightly bigger than we expected.', 'Para ser sincero, o escopo era um pouco maior do que esperávamos.'), E("I'd suggest delivering the main features first.", 'Eu sugeriria entregar as funções principais primeiro.')],
+      order: [O('Parece que temos um pequeno problema.', ['It', 'seems', 'that', 'we', 'have', 'a', 'small', 'problem']), O('Eu sugeriria mudar a data.', ["I'd", 'suggest', 'changing', 'the', 'date'])],
+      gap: [G("I'd suggest ___ the meeting.", ['moving', 'to move', 'move'], 'Eu sugeriria mudar a reunião.'), G('It ___ that the budget is too small.', ['seems', 'seem', 'seeming'], 'Parece que o orçamento é pequeno demais.')],
+      fix: F("I'd suggest to cancel the order.", ["I'd suggest cancelling the order.", "I'd suggest cancel the order.", "I'd suggesting cancel the order."], 'Eu sugeriria cancelar o pedido.'),
+      speak: { pt: 'Avise com diplomacia que o projeto vai atrasar.', model: 'It seems that the project might be a little late.' } },
+    { id: 'g28', module: 14, title: 'Deduções sobre o passado',
+      short: "Para deduzir o que aconteceu, use must have (quase certeza), might have (talvez) e can't have (impossível), sempre com o particípio: they must have been busy.",
+      ex: [E('They must have been very busy.', 'Eles devem ter estado muito ocupados.'), E('Our message might have gone to spam.', 'A nossa mensagem pode ter caído no spam.'), E("They can't have ignored us on purpose.", 'Eles não podem ter nos ignorado de propósito.')],
+      order: [O('Ele deve ter esquecido.', ['He', 'must', 'have', 'forgotten']), O('A mensagem pode ter se perdido.', ['The', 'message', 'might', 'have', 'got', 'lost'])],
+      gap: [G('She ___ have seen the email. She replied an hour ago.', ['must', "can't", 'might not'], 'Ela deve ter visto o e-mail. Respondeu há uma hora.'), G("They can't have ___ already. It's too early.", ['left', 'leave', 'leaving'], 'Eles não podem ter saído já. É cedo demais.')],
+      fix: F('He must have forget the meeting.', ['He must have forgotten the meeting.', 'He must forgot the meeting.', 'He must has forgotten the meeting.'], 'Ele deve ter esquecido a reunião.'),
+      speak: { pt: 'Deduza por que o fornecedor não respondeu.', model: 'They must have been very busy.' } },
+
+    /* ---------- Fluência e conversação ---------- */
+    { id: 'g29', module: 15, title: 'Mostrar interesse na conversa',
+      short: 'Uma conversa flui quando você reage e pergunta: Really?, That sounds..., No way!, How come?, What happens next? Use frases curtas assim em vez de ficar em silêncio.',
+      ex: [E('Really? That sounds exhausting.', 'Sério? Parece cansativo.'), E('No way! How come?', 'Não acredito! Como assim?'), E('That sounds great. Tell me more.', 'Parece ótimo. Me conta mais.')],
+      order: [O('Parece interessante.', ['That', 'sounds', 'interesting']), O('O que aconteceu depois?', ['What', 'happened', 'next'], '?')],
+      gap: [G('That ___ like a great trip.', ['sounds', 'sound', 'listens'], 'Parece uma ótima viagem.'), G('How ___? I thought the project was finished.', ['come', 'came', 'comes'], 'Como assim? Achei que o projeto tinha terminado.')],
+      fix: F('That sounds like great.', ['That sounds great.', 'That sound great.', 'That is sounds great.'], 'Parece ótimo.'),
+      speak: { pt: 'Um colega diz que vai mudar de área. Reaja e peça mais detalhes.', model: 'Really? That sounds interesting. Tell me more.' } },
+    { id: 'g30', module: 15, title: 'Conectores para contar uma história',
+      short: 'Para contar o que aconteceu em ordem, use first, then, after that, meanwhile e in the end. Eles guiam quem escuta e deixam a sua fala mais fluente.',
+      ex: [E('First, they checked all our invoices.', 'Primeiro, eles conferiram todas as faturas.'), E('After that, they wanted to see every month.', 'Depois disso, quiseram ver todos os meses.'), E('In the end, everything was fine.', 'No fim, deu tudo certo.')],
+      order: [O('Primeiro, ligamos para o cliente.', ['First', 'we', 'called', 'the', 'client']), O('No fim, fechamos o negócio.', ['In', 'the', 'end', 'we', 'closed', 'the', 'deal'])],
+      gap: [G('___ the end, the client was happy.', ['In', 'At', 'On'], 'No fim, o cliente ficou feliz.'), G('We fixed the error. ___ that, we sent the report.', ['After', 'Before of', 'Then of'], 'Corrigimos o erro. Depois disso, enviamos o relatório.')],
+      fix: F('In the final, everything worked.', ['In the end, everything worked.', 'In end, everything worked.', 'At the final, everything worked.'], 'No fim, tudo funcionou.'),
+      speak: { pt: 'Conte em ordem como foi o seu último dia de trabalho.', model: 'First I checked my emails, then I had a meeting, and in the end I wrote a report.' } },
+    { id: 'g31', module: 16, title: 'Dar opinião',
+      short: "Para dar opinião sem soar duro: in my opinion, I'd say, personally, I think, it seems to me that e as far as I know.",
+      ex: [E("In my opinion, it's a good idea.", 'Na minha opinião, é uma boa ideia.'), E("I'd say the commute is still a problem.", 'Eu diria que o trajeto ainda é um problema.'), E('As far as I know, there is a bus right in front.', 'Pelo que eu sei, tem um ônibus bem em frente.')],
+      order: [O('Na minha opinião, o plano é bom.', ['In', 'my', 'opinion', 'the', 'plan', 'is', 'good']), O('Pelo que eu sei, o prazo é sexta.', ['As', 'far', 'as', 'I', 'know', 'the', 'deadline', 'is', 'Friday'])],
+      gap: [G('In my ___, we should wait.', ['opinion', 'opinions', 'opinion of'], 'Na minha opinião, deveríamos esperar.'), G('As far as I ___, the price is the same.', ['know', 'knew', 'knowing'], 'Pelo que eu sei, o preço é o mesmo.')],
+      fix: F('On my opinion, it is a good idea.', ['In my opinion, it is a good idea.', 'At my opinion, it is a good idea.', 'In my opinion, is a good idea.'], 'Na minha opinião, é uma boa ideia.'),
+      speak: { pt: 'Dê a sua opinião sobre trabalhar de casa.', model: 'In my opinion, working from home is good for focus.' } },
+    { id: 'g32', module: 16, title: 'Concordar e discordar com tato',
+      short: "Para discordar sem criar atrito: I see your point, but..., I'm not sure about that, you're right about... Para concordar: exactly, fair enough, sounds good to me.",
+      ex: [E("I see your point, but it's our best chance.", 'Entendo o seu ponto, mas é a nossa melhor chance.'), E("I'm not sure about that.", 'Não tenho certeza disso.'), E('Fair enough. Sounds good to me.', 'Justo. Por mim está ótimo.')],
+      order: [O('Entendo o seu ponto, mas é caro.', ['I', 'see', 'your', 'point', 'but', 'it', 'is', 'expensive']), O('Você tem razão sobre o prazo.', ["You're", 'right', 'about', 'the', 'deadline'])],
+      gap: [G('I see your ___, but I disagree.', ['point', 'points', 'pointing'], 'Entendo o seu ponto, mas discordo.'), G("I'm not ___ about that.", ['sure', 'agree', 'certain of'], 'Não tenho certeza disso.')],
+      fix: F('I am agree with you.', ['I agree with you.', 'I agreeing with you.', 'I am agreed with you.'], 'Eu concordo com você.'),
+      speak: { pt: 'Discorde com educação de um colega que quer cancelar o treinamento.', model: 'I see your point, but the training is important.' } },
+    { id: 'g33', module: 17, title: 'Ganhar tempo para pensar',
+      short: "Quando precisar pensar antes de responder, use that's a good question, let me think, let me see, well ou it depends on. É natural e mostra que você está considerando a pergunta.",
+      ex: [E("That's a good question. Let me think about it.", 'Boa pergunta. Deixa eu pensar.'), E('Well, it depends on the volume.', 'Bem, depende do volume.'), E("Let me see. I'd need to check with my team.", 'Deixa eu ver. Eu precisaria confirmar com o meu time.')],
+      order: [O('Deixa eu pensar um segundo.', ['Let', 'me', 'think', 'for', 'a', 'second']), O('Depende do prazo.', ['It', 'depends', 'on', 'the', 'deadline'])],
+      gap: [G('It depends ___ the volume.', ['on', 'of', 'from'], 'Depende do volume.'), G("That's a good ___.", ['question', 'ask', 'asking'], 'Boa pergunta.')],
+      fix: F('It depends of the price.', ['It depends on the price.', 'It depend on the price.', 'It depends from the price.'], 'Depende do preço.'),
+      speak: { pt: 'Um cliente pergunta o prazo. Ganhe tempo antes de responder.', model: "That's a good question. Let me think. It depends on the volume." } },
+    { id: 'g34', module: 17, title: 'Reformular e confirmar',
+      short: "Para checar se entendeu e explicar melhor: so you're saying..., in other words, what I mean is e let me make sure I understood.",
+      ex: [E("So you're saying we should buy less?", 'Então você está dizendo que devemos comprar menos?'), E('In other words, focus on what sells.', 'Em outras palavras, focar no que vende.'), E('What I mean is fewer products in the warehouse.', 'O que eu quero dizer é menos produtos no armazém.')],
+      order: [O('Em outras palavras, precisamos de mais tempo.', ['In', 'other', 'words', 'we', 'need', 'more', 'time']), O('O que eu quero dizer é que o preço mudou.', ['What', 'I', 'mean', 'is', 'that', 'the', 'price', 'changed'])],
+      gap: [G("So you're ___ we should wait?", ['saying', 'telling', 'say'], 'Então você está dizendo que devemos esperar?'), G('In other ___, the plan is ready.', ['words', 'word', 'terms of'], 'Em outras palavras, o plano está pronto.')],
+      fix: F('What do you mean with focus?', ['What do you mean by focus?', 'What you mean by focus?', 'What do you means by focus?'], 'O que você quer dizer com focar?'),
+      speak: { pt: 'Confirme o que um colega quis dizer sobre mudar o prazo.', model: "So you're saying we need to change the deadline?" } }
   ];
 
+  /* Teste de entrada: frases do básico (b), intermediário (i) e avançado (a) e uma fala de conversação (f). */
   const levelTest = {
     listen: [
-      { en: 'Could you send me the report?', opts: ['Você poderia me mandar o relatório?', 'Você já leu o relatório?', 'O relatório está pronto?'] },
-      { en: 'The meeting starts at ten.', opts: ['A reunião começa às dez.', 'A reunião terminou às dez.', 'São dez reuniões hoje.'] },
-      { en: 'We have shipped most of the orders.', opts: ['Já enviamos a maior parte dos pedidos.', 'Vamos enviar os pedidos amanhã.', 'Os pedidos ainda não chegaram.'] },
-      { en: 'If you approve it today, I can book it now.', opts: ['Se você aprovar hoje, consigo reservar agora.', 'Você aprovou ontem e eu reservei.', 'Preciso aprovar antes de reservar.'] }
+      { lv: 'b', en: 'Could you send me the report?', opts: ['Você poderia me mandar o relatório?', 'Você já leu o relatório?', 'O relatório está pronto?'] },
+      { lv: 'b', en: 'The meeting starts at ten.', opts: ['A reunião começa às dez.', 'A reunião terminou às dez.', 'São dez reuniões hoje.'] },
+      { lv: 'b', en: 'We have shipped most of the orders.', opts: ['Já enviamos a maior parte dos pedidos.', 'Vamos enviar os pedidos amanhã.', 'Os pedidos ainda não chegaram.'] },
+      { lv: 'b', en: 'If you approve it today, I can book it now.', opts: ['Se você aprovar hoje, consigo reservar agora.', 'Você aprovou ontem e eu reservei.', 'Preciso aprovar antes de reservar.'] },
+      { lv: 'i', en: 'We have been testing the new system for two weeks.', opts: ['Estamos testando o sistema novo há duas semanas.', 'Vamos testar o sistema novo daqui a duas semanas.', 'Testamos o sistema novo duas vezes.'] },
+      { lv: 'i', en: 'The invoice will be sent by the finance team.', opts: ['A fatura vai ser enviada pelo time de finanças.', 'O time de finanças vai receber a fatura.', 'A fatura foi enviada para o time de finanças.'] },
+      { lv: 'i', en: 'He said that the parts would arrive on Thursday.', opts: ['Ele disse que as peças chegariam na quinta.', 'Ele perguntou se as peças chegam na quinta.', 'As peças chegaram na quinta, como ele disse.'] },
+      { lv: 'a', en: 'If we had answered faster, we would have kept the client.', opts: ['Se tivéssemos respondido mais rápido, teríamos mantido o cliente.', 'Se respondermos mais rápido, vamos manter o cliente.', 'Respondemos rápido e mantivemos o cliente.'] },
+      { lv: 'a', en: 'They must have been very busy with the closing.', opts: ['Eles devem ter estado muito ocupados com o fechamento.', 'Eles precisam ficar ocupados com o fechamento.', 'Eles vão estar muito ocupados com o fechamento.'] },
+      { lv: 'a', en: 'Not only did we cut costs, but we also improved delivery times.', opts: ['Não só cortamos custos, como também melhoramos os prazos de entrega.', 'Cortamos os custos, mas os prazos de entrega pioraram.', 'Não cortamos custos, só melhoramos os prazos de entrega.'] }
     ],
-    speak: [E('Nice to meet you.', 'Prazer em conhecer você.'), E('Can you hear me?', 'Você está me ouvindo?')]
+    speak: [
+      { lv: 'b', en: 'Nice to meet you.', pt: 'Prazer em conhecer você.' },
+      { lv: 'b', en: 'Can you hear me?', pt: 'Você está me ouvindo?' },
+      { lv: 'f', en: "That's a good question. Let me think about it for a second.", pt: 'Boa pergunta. Deixa eu pensar um segundo.' }
+    ]
   };
 
   const areaPacks = {
@@ -330,8 +766,29 @@ window.CONTENT = (function () {
     freight: 'frete', cost: 'custo', true: 'verdade', approve: 'aprovar', book: 'reservar', help: 'ajudar', contract: 'contrato',
     wants: 'quer', ask: 'pedir, perguntar', longer: 'mais longo', exchange: 'troca', idea: 'ideia', might: 'pode ser que, talvez',
     accept: 'aceitar', also: 'também', helpful: 'útil', really: 'muito, realmente', great: 'ótimo', sunday: 'domingo', days: 'dias',
-    two: 'dois', five: 'cinco', three: 'três', fifteen: 'quinze', sixty: 'sessenta', fifty: 'cinquenta'
+    two: 'dois', five: 'cinco', three: 'três', fifteen: 'quinze', sixty: 'sessenta', fifty: 'cinquenta',
+    missed: 'perdeu, faltou', happened: 'aconteceu', discussing: 'discutindo', budget: 'orçamento', joined: 'entrou, juntou-se', worried: 'preocupado',
+    agreed: 'concordaram', notes: 'anotações', process: 'processo', simpler: 'mais simples', approve: 'aprovar', automatically: 'automaticamente',
+    pricing: 'preços, precificação', model: 'modelo', testing: 'testando', expect: 'esperar, prever', data: 'dados', shipped: 'enviado',
+    invoice: 'fatura', informed: 'informado', service: 'serviço', tool: 'ferramenta', tracks: 'acompanha, rastreia', analysts: 'analistas',
+    dashboard: 'painel', useful: 'útil', signed: 'assinou', discount: 'desconto', around: 'em torno de', understand: 'entender',
+    answer: 'resposta', parts: 'peças', mention: 'mencionar', quote: 'cotação, orçamento', forward: 'encaminhar', safety: 'segurança',
+    training: 'treinamento', badge: 'crachá', factory: 'fábrica', rule: 'regra', lost: 'perdeu', kept: 'manteve', partly: 'em parte',
+    terms: 'condições', flexible: 'flexível', learn: 'aprender', approval: 'aprovação', agenda: 'pauta', negotiation: 'negociação',
+    wish: 'desejar (I wish: queria que)', prepared: 'preparou', missing: 'faltando', region: 'região', involved: 'envolvido, participando',
+    round: 'rodada', strategy: 'estratégia', assumptions: 'premissas', expected: 'esperado', demand: 'demanda', grow: 'crescer',
+    estimate: 'estimativa', conservative: 'conservador', believed: 'acreditado', market: 'mercado', recover: 'recuperar', half: 'metade, semestre',
+    risks: 'riscos', rising: 'subindo', warehouse: 'armazém', perform: 'ter desempenho', improved: 'melhorou', rarely: 'raramente',
+    smooth: 'tranquilo, sem problemas', launch: 'lançamento', approach: 'abordagem', timeline: 'cronograma', seems: 'parece',
+    honest: 'sincero', scope: 'escopo', slightly: 'um pouco', suggest: 'sugerir', features: 'funções', replied: 'respondeu',
+    closing: 'fechamento', spam: 'spam, lixo eletrônico', purpose: 'propósito (on purpose: de propósito)', quickest: 'mais rápido',
+    trip: 'viagem', exhausting: 'cansativo', double: 'dobrar', stores: 'lojas', stock: 'estoque', proposal: 'proposta', audit: 'auditoria',
+    invoices: 'faturas', error: 'erro', meanwhile: 'enquanto isso', relief: 'alívio', opinion: 'opinião', farther: 'mais longe',
+    commute: 'trajeto até o trabalho', personally: 'pessoalmente', schedule: 'horário, agenda', fair: 'feira; justo', expensive: 'caro',
+    stand: 'estande', partner: 'parceiro', confuse: 'confundir', instead: 'em vez de', volume: 'volume', units: 'unidades',
+    thousand: 'mil', reduce: 'reduzir', hurting: 'prejudicando', sellers: 'vendedores (best sellers: mais vendidos)', focus: 'foco; focar',
+    fewer: 'menos', catalog: 'catálogo', levels: 'níveis'
   };
 
-  return { modules, situations, areas, lessons, rules, levelTest, areaPacks, dict };
+  return { modules, tracks, situations, areas, lessons, rules, levelTest, areaPacks, dict };
 })();

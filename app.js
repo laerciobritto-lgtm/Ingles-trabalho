@@ -1,9 +1,9 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.3.5';
+const VERSION = '0.4.0';
 const INTERVALS = [1, 3, 7, 15];
-const STEPS = { ouvir: ['Ouvir', 3], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
+const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
 /* ---------- utilidades ---------- */
 const $ = (s, r) => (r || document).querySelector(s);
@@ -63,14 +63,38 @@ function save() {
   clearTimeout(saveT); saveT = setTimeout(() => Auth.saveState(user.uid, st, user), 1500);
 }
 
-/* trilha: módulo 1 primeiro, depois as situações escolhidas, depois o resto */
-function track() {
-  const sel = st.profile.situations || [], mods = [1];
-  C.modules.forEach(m => { if (m.id !== 1 && sel.includes(m.sit)) mods.push(m.id); });
-  C.modules.forEach(m => { if (!mods.includes(m.id)) mods.push(m.id); });
-  return mods.flatMap(id => C.lessons.filter(l => l.module === id));
+/* Níveis e trilhas. Todas as trilhas ficam abertas; o teste de entrada só recomenda. */
+const LEVELS = { b1: 'Básico 1', b2: 'Básico 2', i1: 'Intermediário', a1: 'Avançado', f1: 'Fluente' };
+const LV_TRACK = { b1: 'base', b2: 'base', i1: 'inter', a1: 'avanc', f1: 'flu' };
+const TRACK_LV = { base: 'b1', inter: 'i1', avanc: 'a1', flu: 'f1', rev: 'b1' };
+const NEXT_TRACK = { base: 'inter', inter: 'avanc', avanc: 'flu', flu: 'rev' };
+const trackById = id => C.tracks.find(t => t.id === id) || C.tracks[0];
+function curTrack() { const t = st.profile.track; return C.tracks.some(x => x.id === t) ? t : (LV_TRACK[st.profile.level] || 'base'); }
+/* ordem de uma trilha: o primeiro módulo dela, depois as situações escolhidas, depois o resto */
+function track(id) {
+  id = id || curTrack();
+  if (id === 'rev') return revOrder();
+  const sel = st.profile.situations || [], ms = C.modules.filter(m => m.track === id), mods = [ms[0].id];
+  ms.forEach(m => { if (!mods.includes(m.id) && sel.includes(m.sit)) mods.push(m.id); });
+  ms.forEach(m => { if (!mods.includes(m.id)) mods.push(m.id); });
+  return mods.flatMap(mid => C.lessons.filter(l => l.module === mid));
 }
-function nextLesson() { const t = track(); return t.find(l => !st.done.includes(l.id)) || t[st.done.length % t.length]; }
+/* Revisão geral: lições já feitas de qualquer trilha, primeiro as das regras com mais erros,
+   sem repetir as três últimas. Sem nenhuma feita, usa o Básico. */
+function revOrder() {
+  const done = C.lessons.filter(l => st.done.includes(l.id));
+  if (!done.length) return track('base');
+  const n = Math.min(3, done.length - 1), recent = n > 0 ? st.sessions.filter(x => x.lesson).slice(-n).map(x => x.lesson) : [];
+  const w = l => (st.grammar[l.g] && st.grammar[l.g].wrong) || 0;
+  return done.filter(l => !recent.includes(l.id)).sort((a, b) => w(b) - w(a)).concat(done.filter(l => recent.includes(l.id)));
+}
+function nextLesson() {
+  if (curTrack() === 'rev') return revOrder()[0];
+  const t = track(), fresh = t.find(l => !st.done.includes(l.id));
+  if (fresh) return fresh;
+  const last = st.sessions.slice().reverse().find(x => x.lesson && t.some(l => l.id === x.lesson));
+  return t[last ? (t.findIndex(l => l.id === last.lesson) + 1) % t.length : 0];
+}
 
 /* frases e revisão espaçada: 1, 3, 7 e 15 dias; errou, volta para 1 dia */
 function addPhrase(id, en, pt, src) {
@@ -231,6 +255,59 @@ function compare(target, heardList) {
   toks.forEach((t, k) => { if (!best.r.okA[k]) ok[owner[k]] = false; });
   return { score: best.score, heard: best.heard, marks: words.map((w, i) => ({ w, ok: ok[i] })) };
 }
+/* O app decide o resultado (o aluno não escolhe): compara a resposta com a frase certa.
+   A nota desconta palavras que faltaram e também palavras a mais. */
+function judge(target, answer) {
+  const c = compare(target, [answer || '']);
+  const nT = norm(target).length, nA = norm(answer || '').length;
+  const hit = Math.round(c.score * nT / 100);
+  const score = (nT && nA) ? Math.round(100 * hit / Math.max(nT, nA)) : 0;
+  return { score, marks: c.marks, level: score >= 90 ? 'acertei' : score >= 60 ? 'quase' : 'errei' };
+}
+const LEVEL_TXT = { acertei: 'Acertou!', quase: 'Quase.', errei: 'Errou.' };
+const LEVEL_CLS = { acertei: 'ok', quase: 'mid', errei: 'bad' };
+/* Para "Fale uma frase nova": a resposta é livre, então o app confere se a frase usa a regra da lição. */
+const SPEAK_KEY = {
+  g1: /\b(i|we|they|you|he|she|it|team)\s+(?!was\b|were\b|will\b|did\b|am\b|are\b|is\b|going\b)[a-z]+/,
+  g2: /\b(have|has)\b.*\b(for|since)\b/,
+  g3: /\b[a-z]+ed\b|\b(went|saw|had|did|was|were|made|took|met|ate|slept|read|got|came|bought|spent|left|stayed)\b/,
+  g4: /^(do|does|did|would|are|is|can|could|will|have|has)\b/,
+  g5: /\b(have|has)\s+(already\s+|just\s+)?[a-z]+/,
+  g6: /\b(could|would)\s+you\b/,
+  g7: /\b(connection|internet|slow|hear|audio|signal|breaking|frozen|freezing)\b/,
+  g8: /\b(could|can|would)\s+you\s+tell\s+me\b|\bdo\s+you\s+know\b/,
+  g9: /\b(going\s+to|gonna|will)\b/,
+  g10: /\b(please|could\s+you|would\s+you|kindly)\b/,
+  g11: /\b([a-z]+er|more|less|better|worse)\s+than\b/,
+  g12: /\bpercent\b/,
+  g13: /\bif\b/,
+  g14: /\b(should|might)\b/,
+  g15: /\b(was|were)\s+[a-z]+ing\b/,
+  g16: /\bused to\b|\bnot use to\b/,
+  g17: /\b(have|has)\s+been\s+[a-z]+ing\b/,
+  g18: /\b(is|are|was|were|be|been)\s+[a-z]+(ed|en|t)\b/,
+  g19: /\b(who|which|that)\b/,
+  g20: /\bif\b.*\bwould\b|\bwould\b.*\bif\b/,
+  g21: /\b(said|told)\b/,
+  g22: /\b(have to|has to|had to|must|need to|not have to)\b/,
+  g23: /\b(would|could|might)( not)? have [a-z]+(ed|en|t|wn|ne|de)\b/,
+  g24: /\bwish\b|\bif only\b/,
+  g25: /\b(is|are|was|were)\s+(expected|believed|said|thought|estimated|known|supposed)\b/,
+  g26: /\bnot only\b|\brarely\b|\bnever before\b|\bseldom\b|\bhardly\b/,
+  g27: /\b(seems|might|slightly|a little|a bit|to be honest|suggest|perhaps|maybe)\b/,
+  g28: /\b(must|might|may|could|can not|could not)\s+have\s+[a-z]+/,
+  g29: /\b(really|sounds|how come|no way|tell me more|what happened|what happens|interesting|wow)\b/,
+  g30: /\b(first|then|after that|meanwhile|in the end|finally|later|afterwards)\b/,
+  g31: /\b(in my (opinion|view)|i would say|personally|i think|it seems to me|as far as i know|i believe|i feel)\b/,
+  g32: /\b(see your point|not sure|you are right|fair enough|exactly|i agree|i disagree|good point)\b/,
+  g33: /\b(good question|let me (think|see|check)|depends on|well)\b/,
+  g34: /\b(you are saying|in other words|what i mean|you mean|make sure i understood|if i understood)\b/
+};
+function judgeSpeak(ex, said) {
+  const w = norm(said || ''); if (w.length < 3) return false;
+  const key = SPEAK_KEY[ex.r.id];
+  return key ? key.test(w.join(' ')) : judge(ex.d.model, said).score >= 50;
+}
 const markHtml = marks => marks.map(m => '<span class="' + (m.ok ? 'ok' : 'no') + '">' + esc(m.w) + '</span>').join(' ');
 
 /* ---------- interface básica ---------- */
@@ -297,10 +374,19 @@ async function openAccount(u) {
   const remote = await Auth.loadState(u.uid);
   if (remote && (!st || (remote.updated || 0) > (st.updated || 0))) { const b = blank(); remote.profile = Object.assign(b.profile, remote.profile || {}); st = Object.assign(b, remote); }
   if (!st) st = blank();
-  if (!st.profile.onboarded) OB = { step: 'nivel', i: -1, right: 0, P: null };
+  if (!st.profile.onboarded) OB = newOB();
   save(); if (role === 'tutor' && !asStudent) return; route();
 }
 
+const newOB = () => ({ step: 'nivel', i: -1, right: 0, hits: { b: 0, i: 0, a: 0, f: 0 }, P: null });
+/* recomendação do teste: precisa acertar o nível de baixo para subir */
+function lvlRec() {
+  const h = OB.hits;
+  if (h.a >= 2 && h.i >= 2 && h.b >= 5 && h.f >= 1) return 'f1';
+  if (h.a >= 2 && h.i >= 2 && h.b >= 4) return 'a1';
+  if (h.i >= 2 && h.b >= 4) return 'i1';
+  return h.b >= 5 ? 'b2' : 'b1';
+}
 const TRACK_NOTE = 'O tutor do seu grupo acompanha o seu progresso: dias de estudo, minutos, acertos e erros e a nota de pronúncia. As gravações da sua voz não são guardadas.';
 function renderWait() {
   const blocked = acc && acc.status === 'bloqueado';
@@ -319,13 +405,15 @@ function renderLevel() {
   const T = C.levelTest, total = T.listen.length + T.speak.length;
   let body;
   if (OB.i < 0) {
-    body = '<h1>Teste rápido de nível</h1><p class="muted">Leva uns 2 minutos. Você ouve algumas frases de trabalho e repete duas em voz alta. Assim o app começa no ponto certo para você.</p>' +
+    body = '<h1>Teste de nível</h1><p class="muted">Leva uns 4 minutos. Você ouve ' + T.listen.length + ' frases de trabalho, do básico ao avançado, e repete ' + T.speak.length + ' em voz alta. No fim, o app indica se você está no Básico, Intermediário, Avançado ou Fluente.</p><p class="muted">Depois você escolhe por qual trilha começar. Todas ficam abertas.</p>' +
       '<div class="stack mt"><button class="btn full" data-a="lvl-start">Começar o teste</button><button class="btn full ghost" data-a="lvl-skip">Pular o teste</button></div>';
   } else if (OB.i >= total) {
-    const lvl = OB.right >= 5 ? 'b2' : 'b1';
-    body = '<h1>Seu ponto de partida: ' + (lvl === 'b2' ? 'Básico 2' : 'Básico 1') + '</h1><p class="muted">Você acertou ' + OB.right + ' de ' + total + '. ' +
-      (lvl === 'b2' ? 'O áudio começa na velocidade normal.' : 'O áudio começa um pouco mais devagar, e você pode mudar isso quando quiser.') + '</p>' +
-      '<button class="btn full mt" data-a="lvl-done" data-l="' + lvl + '">Continuar</button>';
+    const rec = OB.skipped ? null : lvlRec(), rt = rec && LV_TRACK[rec];
+    body = (rec ? '<p class="muted small">Resultado do teste</p><h1>Seu nível: ' + LEVELS[rec] + '</h1><p class="muted">Você acertou ' + OB.right + ' de ' + total + '. A trilha indicada para você é a <b>' + esc(trackById(rt).name) + '</b>.</p>'
+      : '<h1>Por qual trilha você quer começar?</h1>') +
+      '<p class="muted">' + (rec ? 'Mas a escolha é sua: todas as trilhas ficam abertas. ' : '') + 'Dá para trocar de trilha quando quiser, em Ajustes.</p>' +
+      '<div class="stack mt">' + C.tracks.filter(t => t.id !== 'rev').map(t => '<button class="rule" data-a="lvl-done" data-t="' + t.id + '"><span>' + esc(t.name) + '<span class="small muted" style="display:block;font-weight:500">' + esc(t.desc) + '</span></span>' +
+        (t.id === rt ? '<span class="badge green">Indicada</span>' : ICON.next.replace('<svg', '<svg width="22" height="22"')) + '</button>').join('') + '</div>';
   } else if (OB.i < T.listen.length) {
     const q = T.listen[OB.i]; if (!OB.opts) OB.opts = shuffle(q.opts.map((t, k) => ({ t, k })));
     body = '<p class="muted small">Pergunta ' + (OB.i + 1) + ' de ' + total + '</p><h2>Ouça e escolha o que a frase quer dizer</h2>' +
@@ -363,8 +451,7 @@ function pronBlock(target, P, ctx) {
       h += '<div class="score"><b>' + P.score + '</b><span>/ 100</span></div><p class="mk mt">' + markHtml(P.marks) + '</p>' +
         '<p class="center small muted">' + (P.score >= 85 ? 'Muito bem! Ficou claro.' : P.score >= 60 ? 'Quase. As palavras sublinhadas saíram diferentes.' : 'Tente de novo, mais devagar, palavra por palavra.') + '</p>';
     } else {
-      h += '<p class="center mt"><b>Compare a sua voz com o original</b></p><p class="center small muted">' + (P.why || '') + '</p>' +
-        '<div class="grade" style="grid-template-columns:1fr 1fr"><button class="btn ' + (P.self === 'ok' ? 'g-ok' : 'ghost') + '" data-a="pron-self" data-v="ok">Parecido</button><button class="btn ' + (P.self === 'no' ? 'g-bad' : 'ghost') + '" data-a="pron-self" data-v="no">Diferente</button></div>';
+      h += '<p class="center mt"><b>Sem nota desta vez</b></p><p class="center small muted">' + (P.why || '') + '</p><p class="center small muted">Toque em Gravar de novo para tentar ter a nota. Esta frase conta como praticada, sem nota.</p>';
     }
     h += '<div class="row mt" style="justify-content:center">' + (P.url ? '<button class="btn ghost" data-a="pron-mine">' + ICON.ear + 'Minha voz</button>' : '') +
       '<button class="btn ghost" data-a="say" data-t="' + esc(target) + '">' + ICON.play + 'Original</button><button class="btn ghost" data-a="pron-go" data-ctx="' + ctx + '">' + ICON.redo + 'Gravar de novo</button></div>';
@@ -422,15 +509,20 @@ function renderHome() {
   const p = st.profile, l = nextLesson(), m = modById(l.module), due = dueList().length, mins = minutesOn(today()), sk = streak();
   const d = new Date(), date = DIAS[d.getDay()] + ', ' + d.getDate() + ' de ' + MES[d.getMonth()];
   const doneToday = st.days[today()] && st.days[today()].done;
-  const allDone = C.lessons.every(x => st.done.includes(x.id));
+  const tr = curTrack(), trName = trackById(tr).name, revEmpty = tr === 'rev' && !st.done.length;
+  const allDone = tr !== 'rev' && track(tr).every(x => st.done.includes(x.id));
   let h = '<div class="top"><div><h1 style="margin:0">Olá, ' + esc(first(user.name) || 'tudo bem') + '</h1><div class="muted small">' + date + '</div></div><span class="logo">' + ICON.logo + '</span></div>';
   if (Auth.remote && user.provider === 'email' && !user.verified) h += '<div class="notice"><div class="grow">Confirme o seu e-mail pelo link que enviamos. <button class="link" data-a="resend" style="padding:0">Enviar de novo</button></div></div><div style="height:12px"></div>';
   const [hh, mm] = (p.reminder || '08:00').split(':').map(Number);
   if (!doneToday && (d.getHours() > hh || (d.getHours() === hh && d.getMinutes() >= mm))) h += '<div class="notice blue"><div>Passou do seu horário de prática. Que tal os ' + p.goal + ' minutos de hoje?</div></div><div style="height:12px"></div>';
   h += '<section class="hero"><span class="tag">' + (doneToday ? 'Sessão de hoje feita' : 'Situação de hoje') + '</span>' +
-    '<h2>' + esc(l.title) + '</h2><div class="sub">' + esc(m.name) + ' · ' + (allDone ? 'repetindo a trilha base' : 'trilha base') + ' · ' + p.goal + ' minutos</div>' +
+    '<h2>' + esc(l.title) + '</h2><div class="sub">' + (tr === 'rev' ? 'Revisão geral · ' : 'Trilha ' + esc(trName) + ' · ') + esc(m.name) + (allDone ? ' · repetindo' : '') + ' · ' + p.goal + ' minutos</div>' +
     metro(Object.keys(STEPS), null) +
-    '<button class="btn full white mt" data-a="start">' + (doneToday ? 'Fazer mais uma sessão' : 'Começar a sessão') + '</button></section>';
+    '<button class="btn full white mt" data-a="start">' + (doneToday ? 'Fazer mais uma sessão' : 'Começar a sessão') + '</button></section>' +
+    '<div class="row mt"><span class="grow muted">Trilha: <b style="color:var(--ink)">' + esc(trName) + '</b></span><a class="btn ghost" href="#ajustes" style="padding:0 14px">Trocar de trilha</a></div>';
+  if (revEmpty) h += '<div class="notice mt"><div>A revisão geral repete as lições que você já fez. Como ainda não há nenhuma, ela começa pelas lições do Básico.</div></div>';
+  if (tr === 'rev') h += '<div class="card mt"><h3>Regras de todos os níveis</h3><p class="muted small">Na aba Gramática estão todas as regras, do básico ao avançado e da conversação.</p><a class="btn soft full" href="#gramatica">Consultar as regras</a></div>';
+  if (allDone && NEXT_TRACK[tr]) h += '<div class="card mt"><h3>Você terminou a trilha ' + esc(trName) + '</h3><p class="muted small">Você pode continuar repetindo esta trilha ou seguir para a próxima.</p><button class="btn soft full" data-a="set-track" data-id="' + NEXT_TRACK[tr] + '">Ir para ' + esc(trackById(NEXT_TRACK[tr]).name) + '</button></div>';
   h += '<div class="card mt"><div class="row"><div class="grow"><h3>Revisão de hoje</h3><div class="muted">' + (due ? due + (due === 1 ? ' frase vence hoje' : ' frases vencem hoje') : 'Nenhuma frase vence hoje') + '</div></div>' +
     '<button class="btn ' + (due ? 'soft' : 'ghost') + '" data-a="review" ' + (due ? '' : 'disabled') + '>Só revisar</button></div></div>';
   h += '<div class="figs mt"><div class="fig"><b>' + sk + '</b><span>' + (sk === 1 ? 'dia seguido' : 'dias seguidos') + '</span></div>' +
@@ -472,20 +564,20 @@ function renderGrammar() {
   if (sub && sub.practice) return renderPractice();
   if (sub && sub.rule) return renderRule(ruleById(sub.rule));
   const weak = C.rules.filter(r => st.grammar[r.id] && st.grammar[r.id].wrong > 0);
-  let h = '<div class="top"><h1 style="margin:0">Gramática</h1></div><p class="muted">Regras organizadas pelas situações de trabalho. As que você vê na sessão do dia entram aqui sozinhas.</p>' +
+  let h = '<div class="top"><h1 style="margin:0">Gramática</h1></div><p class="muted">Todas as regras, do básico ao avançado e da conversação. Você pode abrir e praticar qualquer uma, mesmo de outra trilha.</p>' +
     (weak.length ? '<button class="btn soft full" data-a="weak">Praticar as regras com mais erros</button>' : '');
-  C.modules.forEach(m => {
+  C.tracks.filter(t => t.id !== 'rev').forEach(t => { h += '<div class="sec">' + esc(t.name) + (t.id === curTrack() ? ' <span class="badge blue">Sua trilha</span>' : '') + '</div>'; C.modules.filter(m => m.track === t.id).forEach(m => {
     h += '<div class="mod">' + m.id + '. ' + esc(m.name) + '</div><div class="stack">' + C.rules.filter(r => r.module === m.id).map(r => {
       const s = RS[ruleStatus(r.id)];
       return '<button class="rule" data-a="rule" data-id="' + r.id + '"><span>' + esc(r.title) + '</span><span class="row" style="flex-wrap:nowrap"><span class="badge ' + s[1] + '">' + s[0] + '</span>' + ICON.next.replace('<svg', '<svg width="22" height="22"') + '</span></button>';
     }).join('') + '</div>';
-  });
+  }); });
   shell(h);
 }
 function renderRule(r) {
   const g = st.grammar[r.id], s = RS[ruleStatus(r.id)];
   let h = '<div class="top"><button class="btn ghost" data-a="rule-back" style="padding:0 14px">' + ICON.back + 'Gramática</button><span class="badge ' + s[1] + '">' + s[0] + '</span></div>' +
-    '<p class="muted small">' + esc(modById(r.module).name) + '</p><h1>' + esc(r.title) + '</h1><p style="font-size:19px">' + esc(r.short) + '</p>' +
+    '<p class="muted small">' + esc(trackById(modById(r.module).track).name) + ' · ' + esc(modById(r.module).name) + '</p><h1>' + esc(r.title) + '</h1><p style="font-size:19px">' + esc(r.short) + '</p>' +
     '<h3 class="mt">Exemplos no trabalho</h3><div class="list">' + r.ex.map(e => '<div class="item"><div><div class="en">' + esc(e.en) + '</div><div class="pt">' + esc(e.pt) + '</div></div><button class="ib" data-a="say" data-t="' + esc(e.en) + '" aria-label="Ouvir">' + ICON.play + '</button></div>').join('') + '</div>' +
     (g && (g.right + g.wrong) ? '<p class="muted mt">Você acertou ' + g.right + ' de ' + (g.right + g.wrong) + ' exercícios desta regra.</p>' : '') +
     '<button class="btn full mt" data-a="practice" data-id="' + r.id + '">Praticar esta regra</button>';
@@ -569,12 +661,11 @@ function exHtml(x) {
       if (SR && !x.noSR) h += x.listening ? '<div class="center"><button class="mic rec" data-a="pron-stop" aria-label="Parar">' + ICON.stop + '</button><p class="muted">Ouvindo…</p></div>'
         : '<div class="center"><button class="mic" data-a="ex-speak" aria-label="Falar">' + ICON.mic + '</button><p class="muted">Toque e fale em inglês</p></div>';
       if (x.heard != null) h += '<div class="card soft mt"><div class="small muted">Você disse</div><div class="en">' + esc(x.heard || '(não deu para ouvir)') + '</div></div>';
-      if (x.heard != null || !SR || x.noSR) {
-        h += (!SR || x.noSR ? '<p class="muted">Fale a frase em voz alta e depois veja um exemplo.</p>' : '') +
-          '<div class="card mt"><div class="small muted">Um exemplo de resposta</div><div class="row"><div class="en grow">' + esc(d.model) + '</div><button class="ib" data-a="say" data-t="' + esc(d.model) + '" aria-label="Ouvir">' + ICON.play + '</button></div></div>' +
-          '<p class="mt"><b>Você conseguiu dizer algo parecido?</b></p><div class="grade" style="grid-template-columns:1fr 1fr"><button class="btn g-ok" data-a="ex-self" data-v="1">Consegui</button><button class="btn g-bad" data-a="ex-self" data-v="0">Ainda não</button></div>';
-      }
-    } else h += resBox(x.status === 'ok', x.status === 'ok' ? ' Ótimo, você usou a regra falando.' : ' Ouça o exemplo e tente na próxima.') + nextBtn;
+      if (x.heard != null) h += '<div class="row mt"><button class="btn grow" data-a="ex-judge">Conferir</button></div>';
+      if (!SR || x.noSR) h += '<p class="muted">Escreva a sua frase em inglês.</p><label class="sr" for="exans">Sua frase em inglês</label><textarea class="in" id="exans" data-in="exans" placeholder="Escreva aqui em inglês" autocapitalize="sentences">' + esc(x.typed || '') + '</textarea><div class="row mt"><button class="btn grow" data-a="ex-judge">Conferir</button></div>';
+    } else h += (x.said != null ? '<div class="card soft mt"><div class="small muted">Você disse</div><div class="en">' + esc(x.said || '(em branco)') + '</div></div>' : '') +
+      resBox(x.status === 'ok', x.status === 'ok' ? ' Ótimo, você usou a regra da lição.' : ' A sua frase não usou a regra da lição. Veja um exemplo.') +
+      '<div class="card mt"><div class="small muted">Um exemplo de resposta</div><div class="row"><div class="en grow">' + esc(d.model) + '</div><button class="ib" data-a="say" data-t="' + esc(d.model) + '" aria-label="Ouvir">' + ICON.play + '</button></div></div>' + nextBtn;
   }
   return h;
 }
@@ -599,7 +690,7 @@ function renderProgress() {
   const av = acc && acc.avaliacao, CN = { atencao: ['Precisa de atenção', 'amber'], bom: ['Bom', 'blue'], otimo: ['Ótimo', 'green'] };
   if (av && CN[av.conceito]) h += '<div class="card mt"><h3>Avaliação do tutor</h3><div class="row"><span class="badge ' + CN[av.conceito][1] + '">' + CN[av.conceito][0] + '</span><span class="small muted">' + fmtDate(av.data) + '</span></div>' + (av.texto ? '<p class="mt" style="margin-bottom:0">' + esc(av.texto) + '</p>' : '') + '</div>';
   const lv = st.profile.level;
-  h += '<div class="card mt"><h3>Nível: ' + (lv === 'b2' ? 'Básico 2' : 'Básico 1') + '</h3>' + (lv === 'b1' ? '<p class="muted small">Você passa para Básico 2 com 40 frases dominadas e 5 regras dominadas.</p><div class="bar"><i style="width:' + Math.round(50 * Math.min(1, ms / 40) + 50 * Math.min(1, good / 5)) + '%"></i></div>' : '<p class="muted small">Continue a trilha para manter o ritmo.</p>') + '</div>';
+  h += '<div class="card mt"><h3>Nível: ' + (LEVELS[lv] || 'Básico 1') + '</h3><p class="small" style="margin:0 0 6px">Trilha atual: <b>' + esc(trackById(curTrack()).name) + '</b></p>' + (lv === 'b1' ? '<p class="muted small">Você passa para Básico 2 com 40 frases dominadas e 5 regras dominadas.</p><div class="bar"><i style="width:' + Math.round(50 * Math.min(1, ms / 40) + 50 * Math.min(1, good / 5)) + '%"></i></div>' : '<p class="muted small">Continue praticando para manter o ritmo. Você pode refazer o teste de nível em Ajustes.</p>') + '</div>';
   shell(h);
 }
 
@@ -607,7 +698,12 @@ function renderProgress() {
 function renderSettings() {
   const p = st.profile;
   const seg = (k, opts) => '<div class="seg">' + opts.map(o => '<button aria-pressed="' + (p[k] === o[0]) + '" data-a="pset" data-k="' + k + '" data-v="' + o[0] + '" data-num="' + (typeof o[0] === 'number') + '">' + o[1] + '</button>').join('') + '</div>';
+  const ct = curTrack();
   let h = '<div class="top"><h1 style="margin:0">Ajustes</h1></div>' +
+    '<div class="sec">Trilha</div><div class="card"><p class="muted small">Todas as trilhas ficam abertas. ' + (p.recTrack ? 'O teste indicou a trilha ' + esc(trackById(p.recTrack).name) + '.' : 'Escolha a que quiser praticar.') + '</p><div class="stack">' +
+    C.tracks.map(t => '<button class="rule" data-a="set-track" data-id="' + t.id + '" aria-pressed="' + (t.id === ct) + '"' + (t.id === ct ? ' style="border-color:var(--blue);border-width:2px"' : '') + '><span>' + esc(t.name) + '<span class="small muted" style="display:block;font-weight:500">' + esc(t.desc) + '</span></span>' +
+      (t.id === ct ? '<span class="badge blue">Atual</span>' : t.id === p.recTrack ? '<span class="badge green">Indicada</span>' : '') + '</button>').join('') + '</div>' +
+    '<button class="btn ghost full mt" data-a="retest">Refazer o teste de nível</button></div>' +
     '<div class="sec">Prática</div><div class="card"><h3>Meta diária</h3>' + seg('goal', [[10, '10 min'], [20, '20 min'], [30, '30 min']]) +
     '<h3 class="mt">Horário do lembrete</h3><input class="in" type="time" value="' + esc(p.reminder) + '" data-ch="reminder" aria-label="Horário do lembrete" style="max-width:200px">' +
     '<p class="small muted" style="margin-top:8px">Nesta versão de teste, o lembrete aparece quando você abre o app depois desse horário.</p>' +
@@ -631,7 +727,7 @@ function scale(n) { return Math.max(2, Math.round(n * st.profile.goal / 20)); }
 function startSession(kind) {
   stopSpeak(); recClear();
   const l = nextLesson();
-  const steps = kind === 'full' ? ['ouvir', 'repetir', 'gramatica', 'idavolta', 'revisao'] : ['revisao'];
+  const steps = kind === 'full' ? ['ouvir', 'vocab', 'repetir', 'gramatica', 'idavolta', 'revisao'] : ['revisao'];
   S = { kind, lesson: l, steps, i: 0, start: Date.now(), pron: [], newCount: 0 };
   enterStep(); route(); scrollTop();
 }
@@ -640,15 +736,26 @@ function enterStep() {
   const s = S.steps[S.i], l = S.lesson;
   S.stepStart = Date.now();
   if (s === 'ouvir') S.sub = { show: false, slow: false, playing: -1, pt: {}, word: null };
+  if (s === 'vocab') { const n = (l.vocab || []).length, ix = Array.from({ length: n }, (_, i) => i); S.sub = { en: shuffle(ix.slice()), pt: shuffle(ix.slice()), selE: null, selP: null, ok: [], bad: null, errs: 0 }; if (!n) { S.steps.splice(S.i, 1); return enterStep(); } }
   if (s === 'repetir') S.sub = { list: l.repeat.slice(0, scale(5) > 5 ? 5 : Math.min(5, scale(5))), k: 0, P: null, best: {} };
   if (s === 'gramatica') { const r = ruleById(l.g); S.sub = { k: 0, list: [exList(r, ['order'])[0], exList(r, ['gap'])[0], exList(r, ['speak'])[0]] }; gs(r.id).seen = true; }
   if (s === 'idavolta') S.sub = { list: l.round.slice(0, Math.min(4, Math.max(2, Math.round(4 * st.profile.goal / 20)))), k: 0, ans: '', checked: false, res: {} };
   if (s === 'revisao') {
     const max = { 10: 8, 20: 15, 30: 30 }[st.profile.goal] || 15;
     const q = S.kind === 'pratica' ? S.practiceIds : shuffle(dueList()).slice(0, max);
-    S.sub = { q, k: 0, flip: false, heard: null };
+    S.sub = { q, k: 0, flip: false, heard: null, ans: '', judged: null };
   }
   if (s === 'gramatica') X = newX(S.sub.list[0], nextGrammarEx);
+}
+/* vocabulário: quando há uma palavra e uma tradução escolhidas, o app confere */
+function vcCheck() {
+  const sb = S.sub;
+  if (sb.selE != null && sb.selP != null) {
+    if (sb.selE === sb.selP) { sb.ok.push(sb.selE); dayCount('vc', 'r'); }
+    else { sb.bad = [sb.selE, sb.selP]; sb.errs++; dayCount('vc', 'w'); }
+    sb.selE = sb.selP = null;
+  }
+  route();
 }
 function nextGrammarEx() { S.sub.k++; if (S.sub.k < S.sub.list.length) { X = newX(S.sub.list[S.sub.k], nextGrammarEx); route(); scrollTop(); } else nextStep(); }
 function nextStep() { S.i++; if (S.i >= S.steps.length) finishSession(); else { enterStep(); route(); scrollTop(); } }
@@ -719,6 +826,16 @@ function renderSession() {
     });
     h += '</div><p class="mt"><button class="link small" data-a="report">Reportar erro neste diálogo</button></p>';
     foot = '<button class="btn" data-a="next-step">Continuar</button>';
+  } else if (s === 'vocab') {
+    const V = l.vocab, all = sb.ok.length === V.length;
+    h += '<h1 class="step-title">Vocabulário</h1><p class="muted">Palavras-chave da conversa. Toque numa palavra em inglês e depois na tradução certa. O app confere sozinho.</p>' +
+      '<div class="vgrid mt"><div class="opts">' + sb.en.map(i => '<button class="opt ' + (sb.ok.includes(i) ? 'ok' : sb.bad && sb.bad[0] === i ? 'bad' : sb.selE === i ? 'sel' : '') + '" data-a="vc-en" data-i="' + i + '" ' + (sb.ok.includes(i) ? 'disabled' : '') + ' lang="en">' + esc(V[i][0]) + '</button>').join('') + '</div>' +
+      '<div class="opts">' + sb.pt.map(i => '<button class="opt ' + (sb.ok.includes(i) ? 'ok' : sb.bad && sb.bad[1] === i ? 'bad' : sb.selP === i ? 'sel' : '') + '" data-a="vc-pt" data-i="' + i + '" ' + (sb.ok.includes(i) ? 'disabled' : '') + '>' + esc(V[i][1]) + '</button>').join('') + '</div></div>';
+    if (all) {
+      const lv = sb.errs === 0 ? 'acertei' : sb.errs <= 2 ? 'quase' : 'errei';
+      h += '<div class="res ' + LEVEL_CLS[lv] + ' mt" role="status">' + (sb.errs === 0 ? 'Acertou todas!' : 'Pronto.') + ' <span style="font-weight:500">' + (sb.errs === 0 ? 'Nenhum erro.' : sb.errs === 1 ? 'Você errou uma ligação antes de acertar.' : 'Você errou ' + sb.errs + ' ligações antes de acertar.') + '</span></div>';
+    } else if (sb.bad) h += '<p class="small mt" role="status" style="color:var(--red);font-weight:700">Essa não combina. Tente de novo.</p>';
+    foot = all ? '<button class="btn" data-a="next-step">Continuar</button>' : '<button class="btn" disabled>Ligue as ' + V.length + ' palavras</button>';
   } else if (s === 'repetir') {
     const i = sb.list[sb.k], ln = l.lines[i];
     h += '<h1 class="step-title">Repita junto</h1><p class="muted">Frase ' + (sb.k + 1) + ' de ' + sb.list.length + '. Ouça, depois grave a sua voz. A gravação é apagada quando você passa para a próxima.</p>' +
@@ -742,10 +859,11 @@ function renderSession() {
       h += '<label class="sr" for="ans">Sua frase em inglês</label><textarea class="in mt" id="ans" data-in="ans" placeholder="Escreva aqui em inglês" autocapitalize="sentences">' + esc(sb.ans) + '</textarea>' +
         '<div class="row mt">' + (SR ? '<button class="btn ghost" data-a="iv-speak">' + (sb.listening ? ICON.stop + 'Parar' : ICON.mic + 'Falar') + '</button>' : '') + '<button class="btn grow" data-a="iv-check">Conferir</button></div>';
     } else {
-      const cmp = compare(ln.en, [sb.ans]), sug = cmp.score >= 90 ? 'acertei' : cmp.score >= 60 ? 'quase' : 'errei';
-      h += '<div class="card mt"><div class="small muted">Você escreveu</div><div class="en">' + esc(sb.ans || '(em branco)') + '</div></div>' +
-        '<div class="card mt"><div class="small muted">O original (o que faltou está sublinhado)</div><p class="mk" style="text-align:left">' + markHtml(cmp.marks) + '</p><button class="btn ghost" data-a="say" data-t="' + esc(ln.en) + '">' + ICON.play + 'Ouvir</button></div>' +
-        '<p class="mt"><b>Como foi?</b></p><div class="grade"><button class="btn g-ok ' + (sug === 'acertei' ? 'sugg' : '') + '" data-a="iv-res" data-v="acertei">Acertei</button><button class="btn g-mid ' + (sug === 'quase' ? 'sugg' : '') + '" data-a="iv-res" data-v="quase">Quase</button><button class="btn g-bad ' + (sug === 'errei' ? 'sugg' : '') + '" data-a="iv-res" data-v="errei">Errei</button></div>';
+      const j = sb.judged || (sb.judged = judge(ln.en, sb.ans));
+      h += '<div class="res ' + LEVEL_CLS[j.level] + '" role="status">' + LEVEL_TXT[j.level] + ' <span style="font-weight:500">' + (j.level === 'acertei' ? 'A sua frase bate com a original.' : j.level === 'quase' ? 'Faltaram ou sobraram algumas palavras.' : 'A sua frase ficou longe da original.') + '</span></div>' +
+        '<div class="card mt"><div class="small muted">Você escreveu</div><div class="en">' + esc(sb.ans || '(em branco)') + '</div></div>' +
+        '<div class="card mt"><div class="small muted">A frase certa (o que faltou está sublinhado)</div><p class="mk" style="text-align:left">' + markHtml(j.marks) + '</p><button class="btn ghost" data-a="say" data-t="' + esc(ln.en) + '">' + ICON.play + 'Ouvir</button></div>';
+      foot = '<button class="btn" data-a="iv-res">Continuar</button>';
     }
   } else if (s === 'revisao') {
     h += '<h1 class="step-title">' + (S.kind === 'pratica' ? 'Mais uma rodada' : 'Revisão espaçada') + '</h1>';
@@ -754,11 +872,18 @@ function renderSession() {
       foot = '<button class="btn" data-a="next-step">Terminar a sessão</button>';
     } else {
       const p = st.phrases[sb.q[sb.k]];
-      h += '<p class="muted">Cartão ' + (sb.k + 1) + ' de ' + sb.q.length + '. Diga em inglês, depois vire o cartão.</p><div class="flash"><div class="lbl">' + (sb.flip ? 'Em inglês' : 'Em português') + '</div>' +
-        '<p class="big">' + esc(sb.flip ? p.en : p.pt) + '</p>' + (sb.flip ? '<p class="muted">' + esc(p.pt) + '</p>' : '') +
-        (sb.heard != null ? '<p class="small muted">Você disse: ' + esc(sb.heard || '(não deu para ouvir)') + '</p>' : '') + '</div>';
-      if (!sb.flip) h += '<div class="row mt">' + (SR ? '<button class="btn ghost grow" data-a="rv-speak">' + (sb.listening ? ICON.stop + 'Parar' : ICON.mic + 'Falar') + '</button>' : '') + '<button class="btn grow" data-a="rv-flip">Virar o cartão</button></div>';
-      else h += '<div class="row mt"><button class="btn ghost" data-a="say" data-t="' + esc(p.en) + '">' + ICON.play + 'Ouvir de novo</button></div><div class="grade"><button class="btn g-ok" data-a="rv-grade" data-v="facil">Fácil</button><button class="btn g-mid" data-a="rv-grade" data-v="dificil">Difícil</button><button class="btn g-bad" data-a="rv-grade" data-v="errei">Errei</button></div>';
+      h += '<p class="muted">Cartão ' + (sb.k + 1) + ' de ' + sb.q.length + '. Diga ou escreva em inglês e toque em Conferir.</p><div class="flash"><div class="lbl">' + (sb.flip ? 'Em inglês' : 'Em português') + '</div>' +
+        '<p class="big">' + esc(sb.flip ? p.en : p.pt) + '</p>' + (sb.flip ? '<p class="muted">' + esc(p.pt) + '</p>' : '') + '</div>';
+      if (!sb.flip) {
+        h += '<label class="sr" for="ans">Sua frase em inglês</label><textarea class="in mt" id="ans" data-in="rvans" placeholder="Escreva aqui em inglês" autocapitalize="sentences">' + esc(sb.ans) + '</textarea>' +
+          '<div class="row mt">' + (SR ? '<button class="btn ghost" data-a="rv-speak">' + (sb.listening ? ICON.stop + 'Parar' : ICON.mic + 'Falar') + '</button>' : '') + '<button class="btn grow" data-a="rv-flip">Conferir</button></div>';
+      } else {
+        const j = sb.judged || (sb.judged = judge(p.en, sb.ans));
+        h += '<div class="res ' + LEVEL_CLS[j.level] + '" role="status">' + LEVEL_TXT[j.level] + ' <span style="font-weight:500">' + (j.level === 'acertei' ? 'Esta frase volta mais tarde.' : j.level === 'quase' ? 'Esta frase volta em breve.' : 'Esta frase volta amanhã.') + '</span></div>' +
+          '<div class="card mt"><div class="small muted">Você respondeu</div><div class="en">' + esc(sb.ans || '(em branco)') + '</div><p class="mk mt" style="text-align:left">' + markHtml(j.marks) + '</p>' +
+          '<button class="btn ghost" data-a="say" data-t="' + esc(p.en) + '">' + ICON.play + 'Ouvir de novo</button></div>';
+        foot = '<button class="btn" data-a="rv-grade">Continuar</button>';
+      }
     }
   }
   h += '</main>';
@@ -806,14 +931,20 @@ const A = {
   },
   resend: async () => { try { await Auth.resendVerify(); toast('Link de confirmação enviado.'); } catch (e) { toast('Não foi possível enviar agora.'); } },
   'lvl-start': () => { OB.i = 0; OB.opts = null; OB.pick = null; renderLevel(); setTimeout(() => speak(C.levelTest.listen[0].en), 250); },
-  'lvl-skip': () => { st.profile.level = 'b1'; st.profile.rate = 0.8; OB.step = 'perfil'; save(); route(); },
-  'lvl-pick': d => { OB.pick = +d.k; if (OB.pick === 0) OB.right++; renderLevel(); },
+  'lvl-skip': () => { OB.skipped = true; OB.i = C.levelTest.listen.length + C.levelTest.speak.length; renderLevel(); scrollTop(); },
+  'lvl-pick': d => { OB.pick = +d.k; if (OB.pick === 0) { OB.right++; OB.hits[C.levelTest.listen[OB.i].lv]++; } renderLevel(); },
   'lvl-next': () => {
-    if (OB.P && OB.P.phase === 'done' && ((OB.P.mode === 'score' && OB.P.score >= 70) || OB.P.self === 'ok')) OB.right++;
+    if (OB.P && OB.P.phase === 'done' && (OB.P.mode === 'score' && OB.P.score >= 70)) { OB.right++; OB.hits[C.levelTest.speak[OB.i - C.levelTest.listen.length].lv]++; }
     recClear(); OB.i++; OB.opts = null; OB.pick = null; OB.P = null; renderLevel(); scrollTop();
     const nq = C.levelTest.listen[OB.i]; if (nq) setTimeout(() => speak(nq.en), 250);
   },
-  'lvl-done': d => { st.profile.level = d.l; st.profile.rate = d.l === 'b2' ? 0.9 : 0.8; OB.step = 'perfil'; save(); route(); scrollTop(); },
+  'lvl-done': d => {
+    const rec = OB.skipped ? null : lvlRec();
+    st.profile.level = rec || TRACK_LV[d.t]; st.profile.track = d.t; st.profile.recTrack = rec ? LV_TRACK[rec] : '';
+    st.profile.rate = st.profile.level === 'b1' ? 0.8 : 0.9; OB.step = 'perfil'; save(); route(); scrollTop();
+  },
+  'set-track': d => { st.profile.track = d.id; save(); toast('Trilha escolhida: ' + trackById(d.id).name + '.'); route(); },
+  retest: () => { st.profile.onboarded = false; OB = newOB(); save(); route(); scrollTop(); },
   sit: d => { const a = st.profile.situations, i = a.indexOf(d.id); if (i >= 0) a.splice(i, 1); else a.push(d.id); save(); route(); },
   area: d => { st.profile.area = st.profile.area === d.id ? '' : d.id; save(); route(); },
   goal: d => { st.profile.goal = +d.g; save(); route(); },
@@ -825,7 +956,6 @@ const A = {
   },
   'pron-stop': () => pronStop(),
   'pron-mine': () => { if (Rec.url) playUrl(Rec.url); },
-  'pron-self': d => { const h = S ? S.sub : OB; if (h.P) h.P.self = d.v; route(); },
   start: () => startSession('full'),
   review: () => startSession('review'),
   extra: () => { const ids = Object.keys(st.phrases).filter(k => k.startsWith(S.lesson.id + '-')); S = { kind: 'pratica', lesson: S.lesson, steps: ['revisao'], i: 0, start: Date.now(), pron: [], practiceIds: shuffle(ids) }; enterStep(); route(); scrollTop(); },
@@ -839,6 +969,8 @@ const A = {
   'demo-tutor': async () => { const u = await Auth.demoTutor(Tutor.sample(today(), C, addDays), today()); history.replaceState(null, '', '#alunos'); afterLogin(u, false); },
   'tutor-back': () => { asStudent = false; S = null; X = null; history.replaceState(null, '', '#alunos'); Tutor.onHash(); },
   'next-step': () => nextStep(),
+  'vc-en': d => { const sb = S.sub; sb.bad = null; sb.selE = +d.i; speak(S.lesson.vocab[+d.i][0]); vcCheck(); },
+  'vc-pt': d => { const sb = S.sub; sb.bad = null; sb.selP = +d.i; vcCheck(); },
   'dlg-play': () => { if (S.sub.playing >= 0) { stopSpeak(); S.sub.playing = -1; route(); } else { playDialog().then(() => { if (S && S.sub && S.steps[S.i] === 'ouvir') route(); }); route(); } },
   'dlg-slow': () => { S.sub.slow = !S.sub.slow; route(); },
   'dlg-show': () => { S.sub.show = !S.sub.show; route(); },
@@ -852,7 +984,7 @@ const A = {
   'rep-next': () => {
     const sb = S.sub, i = sb.list[sb.k];
     if (sb.P && sb.P.phase === 'done' && sb.P.mode === 'score') { S.pron.push(sb.P.score); S.pronBy = S.pronBy || {}; S.pronBy[i] = sb.P.score; dayCount('pr', 's', sb.P.score); dayCount('pr', 'n'); }
-    else if (sb.P && sb.P.self) dayCount('pa', sb.P.self);
+    else if (sb.P && sb.P.phase === 'done') dayCount('pa', 'sem');
     recClear(); sb.P = null; sb.k++;
     if (sb.k >= sb.list.length) nextStep(); else { route(); scrollTop(); }
   },
@@ -868,7 +1000,7 @@ const A = {
     try { const r = await listen(); X.heard = r[0] || ''; } catch (e) { X.noSR = true; X.heard = null; }
     X.listening = false; route();
   },
-  'ex-self': d => { exResult(d.v === '1'); route(); },
+  'ex-judge': () => { const t = $('#exans'); const said = t ? t.value : (X.heard || ''); X.said = said; exResult(judgeSpeak(X.ex, said)); route(); },
   'ex-next': () => { const f = X.onNext; f(); },
   'iv-speak': async () => {
     const sb = S.sub; if (sb.listening) { pronStop(); return; }
@@ -876,25 +1008,30 @@ const A = {
     try { const r = await listen(); if (r[0]) sb.ans = r[0]; } catch (e) { toast('Não deu para usar o microfone agora. Escreva a frase.'); }
     sb.listening = false; route();
   },
-  'iv-check': () => { const t = $('#ans'); if (t) S.sub.ans = t.value; S.sub.checked = true; route(); },
+  'iv-check': () => { const t = $('#ans'); if (t) S.sub.ans = t.value; S.sub.judged = null; S.sub.checked = true; route(); },
   'iv-res': d => {
-    const sb = S.sub, i = sb.list[sb.k]; sb.res[i] = d.v; dayCount('iv', d.v); save();
-    sb.k++; sb.ans = ''; sb.checked = false;
+    const sb = S.sub, i = sb.list[sb.k]; if (!sb.checked) return;
+    const lv = (sb.judged || judge(S.lesson.lines[i].en, sb.ans)).level;
+    sb.res[i] = lv; dayCount('iv', lv); save();
+    sb.k++; sb.ans = ''; sb.checked = false; sb.judged = null;
     if (sb.k >= sb.list.length) nextStep(); else { route(); scrollTop(); setTimeout(() => { const t = $('#ans'); if (t) t.focus(); }, 50); }
   },
   'rv-speak': async () => {
     const sb = S.sub; if (sb.listening) { pronStop(); return; }
     sb.listening = true; route();
-    try { const r = await listen(); sb.heard = r[0] || ''; } catch (e) { sb.heard = null; toast('Não deu para usar o microfone agora.'); }
+    try { const r = await listen(); if (r[0]) sb.ans = r[0]; else toast('Não ouvi a sua voz. Tente de novo ou escreva.'); } catch (e) { toast('Não deu para usar o microfone agora. Escreva a frase.'); }
     sb.listening = false; route();
   },
-  'rv-flip': () => { const sb = S.sub; sb.flip = true; route(); speak(st.phrases[sb.q[sb.k]].en); },
+  'rv-flip': () => { const sb = S.sub, t = $('#ans'); if (t) sb.ans = t.value; sb.judged = null; sb.flip = true; route(); speak(st.phrases[sb.q[sb.k]].en); },
   'rv-grade': d => {
-    const sb = S.sub; dayCount('rv', d.v);
-    if (S.kind !== 'pratica') { grade(sb.q[sb.k], d.v); save(); }
-    else if (d.v === 'errei') { const p = st.phrases[sb.q[sb.k]]; if (p) { p.box = 0; p.due = addDays(today(), 1); save(); } }
+    const sb = S.sub; if (!sb.flip) return;
+    const lv = (sb.judged || judge(st.phrases[sb.q[sb.k]].en, sb.ans)).level;
+    const v = lv === 'acertei' ? 'facil' : lv === 'quase' ? 'dificil' : 'errei';
+    dayCount('rv', v);
+    if (S.kind !== 'pratica') { grade(sb.q[sb.k], v); save(); }
+    else if (v === 'errei') { const p = st.phrases[sb.q[sb.k]]; if (p) { p.box = 0; p.due = addDays(today(), 1); save(); } }
     else save();
-    sb.k++; sb.flip = false; sb.heard = null;
+    sb.k++; sb.flip = false; sb.heard = null; sb.ans = ''; sb.judged = null;
     if (sb.k >= sb.q.length) nextStep(); else route();
   },
   pf: d => { sub = Object.assign(sub || {}, { f: d.f }); route(); },
@@ -940,7 +1077,8 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('input', e => {
   const k = e.target.dataset && e.target.dataset.in; if (!k) return;
-  if (k === 'ans' && S) S.sub.ans = e.target.value;
+  if ((k === 'ans' || k === 'rvans') && S) S.sub.ans = e.target.value;
+  if (k === 'exans' && X) X.typed = e.target.value;
   if (k.startsWith('t-')) Tutor.input(k, e.target.value);
   if (k === 'q') {
     sub = Object.assign(sub || {}, { q: e.target.value });
