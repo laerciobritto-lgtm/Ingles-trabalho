@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.4.2';
+const VERSION = '0.4.3';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -172,19 +172,57 @@ function stopSpeak() { TTS.token++; try { if (TTS.ok) speechSynthesis.cancel(); 
 
 /* ---------- microfone: reconhecimento de fala e gravação que só fica na memória ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const Rec = { stream: null, mr: null, chunks: [], url: null, sr: null, stopWait: null };
-function listen() {
+const Rec = { stream: null, mr: null, chunks: [], url: null, sr: null, srKill: null, stopWait: null };
+/* Escuta uma frase. Sempre termina: se o navegador não abrir o reconhecimento em 6 segundos, ou
+   não responder nada, o app desiste sozinho e explica o motivo. */
+function listen(onAudio) {
   return new Promise((res, rej) => {
     if (!SR) { rej(new Error('nosr')); return; }
     let r; try { r = new SR(); } catch (e) { rej(e); return; }
     r.lang = st.profile.accent; r.interimResults = false; r.maxAlternatives = 4; r.continuous = false;
-    const got = []; let done = false;
-    r.onresult = e => { for (const result of e.results) for (const alt of result) got.push(alt.transcript); };
-    r.onerror = e => { if (done) return; done = true; Rec.sr = null; rej(new Error(e.error || 'erro')); };
-    r.onend = () => { if (done) return; done = true; Rec.sr = null; res(got); };
+    const got = [], T = []; let done = false, alive = false;
+    const finish = (err, val) => {
+      if (done) return; done = true; T.forEach(clearTimeout); Rec.sr = null; Rec.srKill = null;
+      try { r.abort(); } catch (e) {}
+      if (err) rej(err); else res(val);
+    };
+    const up = () => { if (alive) return; alive = true; if (onAudio) onAudio(); };
+    r.onstart = up; r.onaudiostart = up; r.onsoundstart = up; r.onspeechstart = up;
+    r.onresult = e => { up(); for (const result of e.results) for (const alt of result) got.push(alt.transcript); };
+    r.onerror = e => finish(new Error(e.error || 'erro'));
+    r.onend = () => finish(null, got);
     try { r.start(); Rec.sr = r; } catch (e) { done = true; rej(e); return; }
-    setTimeout(() => { try { r.stop(); } catch (e) {} }, 10000);
+    Rec.srKill = () => { try { r.stop(); } catch (e) {} T.push(setTimeout(() => finish(null, got), 1500)); };
+    T.push(setTimeout(() => { if (!alive) finish(new Error('noaudio')); }, 6000));
+    T.push(setTimeout(() => { try { r.stop(); } catch (e) {} }, 10000));
+    T.push(setTimeout(() => finish(got.length ? null : new Error('timeout'), got), 13000));
   });
+}
+/* No computador: mede o volume do microfone enquanto o reconhecimento escuta (não grava nada).
+   Assim o app sabe dizer se o problema é o microfone ou o reconhecimento de fala. */
+const Meter = { s: null, ctx: null, t: null, peak: 0, err: '' };
+async function meterStart() {
+  meterStop(); Meter.peak = 0; Meter.err = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Meter.err = 'none'; return false; }
+  try {
+    Meter.s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return true;
+    Meter.ctx = new AC(); const an = Meter.ctx.createAnalyser(); an.fftSize = 512;
+    Meter.ctx.createMediaStreamSource(Meter.s).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    Meter.t = setInterval(() => {
+      an.getByteTimeDomainData(buf); let m = 0;
+      for (const v of buf) m = Math.max(m, Math.abs(v - 128));
+      const lv = Math.min(100, Math.round(m / 128 * 250)); Meter.peak = Math.max(Meter.peak, lv);
+      const el = document.getElementById('miclvl'); if (el) el.style.width = lv + '%';
+    }, 100);
+    return true;
+  } catch (e) { Meter.err = (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) ? 'blocked' : (e && e.name === 'NotFoundError') ? 'nomic' : 'erro'; meterStop(); return false; }
+}
+function meterStop() {
+  if (Meter.t) { clearInterval(Meter.t); Meter.t = null; }
+  if (Meter.ctx) { try { Meter.ctx.close(); } catch (e) {} Meter.ctx = null; }
+  if (Meter.s) { Meter.s.getTracks().forEach(t => t.stop()); Meter.s = null; }
 }
 async function recStart() {
   recClear();
@@ -443,7 +481,7 @@ function renderProfile() {
 function pronBlock(target, P, ctx) {
   P = P || { phase: 'idle' };
   if (P.phase === 'rec') {
-    return '<div class="center mt"><button class="mic rec" data-a="pron-stop" aria-label="Parar a gravação">' + ICON.stop + '</button><p class="muted">Gravando… fale a frase e toque para parar.</p></div>';
+    return '<div class="center mt"><button class="mic rec" data-a="pron-stop" aria-label="Parar a gravação">' + ICON.stop + '</button><p class="muted">' + (P.live ? 'Ouvindo… fale a frase agora e toque para parar.' : 'Abrindo o microfone…') + '</p>' + (P.meter ? '<div class="bar" style="max-width:220px;margin:8px auto 0" aria-hidden="true"><i id="miclvl" style="width:0%;transition:width .1s"></i></div><p class="small muted">A barra mexe quando o microfone capta a sua voz.</p>' : '') + '</div>';
   }
   if (P.phase === 'done') {
     let h = '';
@@ -463,11 +501,18 @@ function pronBlock(target, P, ctx) {
 /* O microfone atende um de cada vez em muitos celulares e computadores: se o app grava ao mesmo
    tempo, o reconhecimento de fala fica sem som e não dá nota. Por isso, onde há reconhecimento de
    fala, o app só reconhece; a gravação para ouvir a própria voz fica para navegadores sem ele. */
+const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));
 function srWhy(code, gravou) {
   const ouvir = gravou ? ' Ouça a sua voz e compare.' : ' Compare pelo ouvido.';
   if (code === 'not-allowed' || code === 'service-not-allowed') return 'O microfone está bloqueado para o app. Libere o microfone nas permissões do navegador (o cadeado ao lado do endereço, no computador) para ter a nota.';
   if (code === 'no-speech') return 'Não ouvi a sua voz. Toque no microfone e fale logo em seguida, perto do microfone.';
   if (code === 'audio-capture') return 'O microfone não respondeu. Veja se ele está ligado e escolhido no navegador, feche outros apps que usam o microfone e tente de novo.';
+  if (code === 'noaudio' || code === 'timeout') return 'O navegador não abriu o reconhecimento de fala. No computador, use o Chrome ou o Edge e permita o microfone quando ele pedir.' + ouvir;
+  if (code === 'mic-blocked') return 'O microfone está bloqueado para o app. Clique no cadeado ao lado do endereço, permita o microfone e recarregue a página.';
+  if (code === 'mic-none') return 'O navegador não encontrou nenhum microfone. Veja se ele está ligado ou conectado.';
+  if (code === 'mic-silent') return 'O microfone do computador não captou som. Veja se ele está ligado e sem mudo, e se é o microfone escolhido no navegador (cadeado ao lado do endereço, Microfone).';
+  if (code === 'mic-ok') return 'O microfone captou a sua voz, mas o reconhecimento de fala não ouviu. Ele usa o microfone padrão do sistema: no Windows, deixe este microfone como padrão em Configurações, Sistema, Som, Entrada. Use o Chrome ou o Edge.';
   if (code === 'network') return 'O reconhecimento de fala precisa de internet. No computador, ele funciona no Chrome e no Edge.' + ouvir;
   return 'O reconhecimento de fala não respondeu agora.' + ouvir;
 }
@@ -475,10 +520,21 @@ async function pronGo(target, holder) {
   stopSpeak();
   const P = { phase: 'rec' }; holder.P = P; route();
   const recOK = SR ? false : await recStart();
+  const metered = SR && !MOBILE ? await meterStart() : false;
+  if (holder.P === P) { P.meter = metered; if (!SR || metered) P.live = true; route(); }
   let heard = null, why = '';
   if (SR) {
-    try { heard = await listen(); if (!heard.length) { heard = null; why = srWhy('no-speech', recOK); } }
-    catch (e) { heard = null; why = srWhy(e.message, recOK); }
+    let code = '';
+    try { heard = await listen(() => { if (holder.P === P && !P.live) { P.live = true; route(); } }); if (!heard.length) { heard = null; code = 'no-speech'; } }
+    catch (e) { heard = null; code = e.message || 'erro'; }
+    meterStop();
+    if (code) {
+      let c = code;
+      if (!MOBILE && Meter.err === 'blocked') c = 'mic-blocked';
+      else if (!MOBILE && Meter.err === 'nomic') c = 'mic-none';
+      else if (metered && ['no-speech', 'noaudio', 'timeout', 'audio-capture'].includes(code)) c = Meter.peak >= 12 ? 'mic-ok' : 'mic-silent';
+      why = srWhy(c, recOK) + ' (código: ' + code + ')';
+    }
   } else if (recOK) {
     await new Promise(r => { Rec.stopWait = r; setTimeout(r, 12000); });
     why = 'Este navegador não dá nota de pronúncia. Ouça a sua voz e compare, ou use o Chrome ou o Edge para ter a nota.';
@@ -492,7 +548,7 @@ async function pronGo(target, holder) {
   else { P.mode = 'self'; P.why = why; if (!recOK && !SR) P.why = why; }
   route();
 }
-function pronStop() { if (Rec.sr) { try { Rec.sr.stop(); } catch (e) {} } if (Rec.stopWait) { const f = Rec.stopWait; Rec.stopWait = null; f(); } }
+function pronStop() { if (Rec.srKill) Rec.srKill(); else if (Rec.sr) { try { Rec.sr.stop(); } catch (e) {} } if (Rec.stopWait) { const f = Rec.stopWait; Rec.stopWait = null; f(); } }
 
 /* ---------- telas principais ---------- */
 function shell(content) {
