@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.4.3';
+const VERSION = '0.4.4';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -38,6 +38,7 @@ const ICON = {
   x: I('<path d="M6 6l12 12M18 6L6 18"/>'),
   back: I('<path d="M15 18l-6-6 6-6"/>'),
   next: I('<path d="M9 18l6-6-6-6"/>'),
+  search: I('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
   ear: I('<path d="M6 9a6 6 0 1 1 12 0c0 3-2 4-3 5.5S14 18 12 20a3 3 0 0 1-4-1"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0"/>'),
   slow: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   eye: I('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
@@ -557,6 +558,20 @@ function shell(content) {
   app().innerHTML = '<main class="wrap">' + content + '</main><div class="tabs"><nav aria-label="Menu principal">' +
     T.map(t => '<a class="tab" href="#' + t[0] + '" ' + (tab === t[0] ? 'aria-current="page"' : '') + '>' + t[2] + '<span>' + t[1] + '</span></a>').join('') + '</nav></div>';
 }
+/* aparência: claro, escuro ou igual ao aparelho; fica guardado só neste aparelho */
+const THEME_KEY = 'ingles-tema';
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+function applyTheme() {
+  const t = getTheme(), r = document.documentElement;
+  if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+  const dark = t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0e1116' : '#f6f8fc');
+}
+applyTheme();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+function prog(steps, cur) {
+  return '<div class="prog" aria-hidden="true">' + steps.map((s, i) => '<i class="' + (i < cur ? 'done' : i === cur ? 'now' : '') + '"></i>').join('') + '</div><div class="progt"><b>' + STEPS[steps[cur]][0] + '</b> · etapa ' + (cur + 1) + ' de ' + steps.length + '</div>';
+}
 function metro(steps, cur) {
   return '<div class="metro" aria-label="Etapas da sessão">' + steps.map((s, i) => '<div class="st ' + (cur == null ? '' : i < cur ? 'done' : i === cur ? 'now' : 'todo') + '"><span class="dot"></span><span>' + STEPS[s][0] + '</span></div>').join('') + '</div>';
 }
@@ -572,16 +587,17 @@ function renderHome() {
   if (!doneToday && (d.getHours() > hh || (d.getHours() === hh && d.getMinutes() >= mm))) h += '<div class="notice blue"><div>Passou do seu horário de prática. Que tal os ' + p.goal + ' minutos de hoje?</div></div><div style="height:12px"></div>';
   h += '<section class="hero"><span class="tag">' + (doneToday ? 'Sessão de hoje feita' : 'Situação de hoje') + '</span>' +
     '<h2>' + esc(l.title) + '</h2><div class="sub">' + (tr === 'rev' ? 'Revisão geral · ' : 'Trilha ' + esc(trName) + ' · ') + esc(m.name) + (allDone ? ' · repetindo' : '') + ' · ' + p.goal + ' minutos</div>' +
-    metro(Object.keys(STEPS), null) +
-    '<button class="btn full white mt" data-a="start">' + (doneToday ? 'Fazer mais uma sessão' : 'Começar a sessão') + '</button></section>' +
-    '<div class="row mt"><span class="grow muted">Trilha: <b style="color:var(--ink)">' + esc(trName) + '</b></span><a class="btn ghost" href="#ajustes" style="padding:0 14px">Trocar de trilha</a></div>';
+    '<ul class="hsteps" aria-label="Etapas da sessão">' + Object.keys(STEPS).map(k => '<li>' + STEPS[k][0] + '</li>').join('') + '</ul>' +
+    '<button class="btn full hbtn mt" data-a="start">' + (doneToday ? 'Fazer mais uma sessão' : 'Começar a sessão') + '</button></section>' +
+    '';
   if (revEmpty) h += '<div class="notice mt"><div>A revisão geral repete as lições que você já fez. Como ainda não há nenhuma, ela começa pelas lições do Básico.</div></div>';
   if (tr === 'rev') h += '<div class="card mt"><h3>Regras de todos os níveis</h3><p class="muted small">Na aba Gramática estão todas as regras, do básico ao avançado e da conversação.</p><a class="btn soft full" href="#gramatica">Consultar as regras</a></div>';
   if (allDone && NEXT_TRACK[tr]) h += '<div class="card mt"><h3>Você terminou a trilha ' + esc(trName) + '</h3><p class="muted small">Você pode continuar repetindo esta trilha ou seguir para a próxima.</p><button class="btn soft full" data-a="set-track" data-id="' + NEXT_TRACK[tr] + '">Ir para ' + esc(trackById(NEXT_TRACK[tr]).name) + '</button></div>';
   h += '<div class="card mt"><div class="row"><div class="grow"><h3>Revisão de hoje</h3><div class="muted">' + (due ? due + (due === 1 ? ' frase vence hoje' : ' frases vencem hoje') : 'Nenhuma frase vence hoje') + '</div></div>' +
     '<button class="btn ' + (due ? 'soft' : 'ghost') + '" data-a="review" ' + (due ? '' : 'disabled') + '>Só revisar</button></div></div>';
   h += '<div class="figs mt"><div class="fig"><b>' + sk + '</b><span>' + (sk === 1 ? 'dia seguido' : 'dias seguidos') + '</span></div>' +
-    '<div class="fig"><b>' + Math.min(mins, 999) + '<span style="font-size:18px"> / ' + p.goal + ' min</span></b><span>meta de hoje</span><div class="bar"><i style="width:' + Math.min(100, Math.round(100 * mins / p.goal)) + '%"></i></div></div></div>';
+    '<div class="fig"><b>' + Math.min(mins, 999) + '<span style="font-size:18px"> / ' + p.goal + ' min</span></b><span>meta de hoje</span><div class="bar"><i style="width:' + Math.min(100, Math.round(100 * mins / p.goal)) + '%"></i></div></div></div>' +
+    '<div class="row trow mt"><span class="muted">Trilha: <b>' + esc(trName) + '</b></span><a class="tlink" href="#ajustes">Trocar de trilha</a></div>';
   const pack = p.area && C.areaPacks[p.area];
   if (pack && !st.packs.includes(p.area)) {
     const an = C.areas.find(a => a.id === p.area).label;
@@ -619,14 +635,28 @@ function renderGrammar() {
   if (sub && sub.practice) return renderPractice();
   if (sub && sub.rule) return renderRule(ruleById(sub.rule));
   const weak = C.rules.filter(r => st.grammar[r.id] && st.grammar[r.id].wrong > 0);
-  let h = '<div class="top"><h1 style="margin:0">Gramática</h1></div><p class="muted">Todas as regras, do básico ao avançado e da conversação. Você pode abrir e praticar qualquer uma, mesmo de outra trilha.</p>' +
-    (weak.length ? '<button class="btn soft full" data-a="weak">Praticar as regras com mais erros</button>' : '');
-  C.tracks.filter(t => t.id !== 'rev').forEach(t => { h += '<div class="sec">' + esc(t.name) + (t.id === curTrack() ? ' <span class="badge blue">Sua trilha</span>' : '') + '</div>'; C.modules.filter(m => m.track === t.id).forEach(m => {
-    h += '<div class="mod">' + m.id + '. ' + esc(m.name) + '</div><div class="stack">' + C.rules.filter(r => r.module === m.id).map(r => {
-      const s = RS[ruleStatus(r.id)];
-      return '<button class="rule" data-a="rule" data-id="' + r.id + '"><span>' + esc(r.title) + '</span><span class="row" style="flex-wrap:nowrap"><span class="badge ' + s[1] + '">' + s[0] + '</span>' + ICON.next.replace('<svg', '<svg width="22" height="22"') + '</span></button>';
-    }).join('') + '</div>';
-  }); });
+  const q = (sub && sub.q || '').trim().toLowerCase(), gf = (sub && sub.gf) || 'todas';
+  const tks = C.tracks.filter(t => t.id !== 'rev');
+  let h = '<div class="top"><h1 style="margin:0">Gramática</h1></div><p class="muted">Todas as regras, do básico à conversação. Abra e pratique qualquer uma, mesmo de outra trilha.</p>' +
+    '<label class="search">' + ICON.search + '<input type="search" placeholder="Buscar uma regra" value="' + esc(sub && sub.q || '') + '" data-in="q" aria-label="Buscar uma regra"></label>' +
+    '<div class="chips scroll mt" role="group" aria-label="Filtrar por trilha">' + [['todas', 'Todas']].concat(tks.map(t => [t.id, t.name])).map(c => '<button class="chip" aria-pressed="' + (gf === c[0]) + '" data-a="gf" data-f="' + c[0] + '">' + esc(c[1]) + '</button>').join('') + '</div>' +
+    (weak.length ? '<button class="btn soft full mt" data-a="weak">Praticar as regras com mais erros</button>' : '');
+  let n = 0;
+  tks.filter(t => gf === 'todas' || gf === t.id).forEach(t => {
+    let th = '';
+    C.modules.filter(m => m.track === t.id).forEach(m => {
+      const rs = C.rules.filter(r => r.module === m.id && (!q || r.title.toLowerCase().includes(q) || (r.short || '').toLowerCase().includes(q)));
+      if (!rs.length) return;
+      n += rs.length;
+      th += '<div class="mod">' + m.id + '. ' + esc(m.name) + '</div><div class="stack">' + rs.map(r => {
+        const s = RS[ruleStatus(r.id)], g = st.grammar[r.id], tot = g ? g.right + g.wrong : 0;
+        const info = !tot ? 'Ainda não praticada' : g.wrong ? tot + (tot === 1 ? ' exercício · ' : ' exercícios · ') + g.wrong + (g.wrong === 1 ? ' erro' : ' erros') : tot + (tot === 1 ? ' exercício, sem erros' : ' exercícios, sem erros');
+        return '<button class="rule" data-a="rule" data-id="' + r.id + '"><span class="rt"><span>' + esc(r.title) + '</span><span class="rm"><span class="badge ' + s[1] + '">' + s[0] + '</span><span>' + info + '</span></span></span>' + ICON.next.replace('<svg', '<svg width="22" height="22"') + '</button>';
+      }).join('') + '</div>';
+    });
+    if (th) h += '<div class="sec">' + esc(t.name) + (t.id === curTrack() ? ' <span class="badge blue">Sua trilha</span>' : '') + '</div>' + th;
+  });
+  if (!n) h += '<p class="muted mt">Nenhuma regra encontrada.</p>';
   shell(h);
 }
 function renderRule(r) {
@@ -765,6 +795,7 @@ function renderSettings() {
     '<h3 class="mt">Velocidade do áudio</h3>' + seg('rate', [[0.8, 'Devagar'], [0.9, 'Normal'], [1, 'Natural']]) +
     '<h3 class="mt">Sotaque</h3>' + seg('accent', [['en-US', 'Americano'], ['en-GB', 'Britânico']]) +
     '<button class="btn ghost mt" data-a="say" data-t="Good morning, everyone. Shall we get started?">' + ICON.play + 'Testar o áudio</button></div>' +
+    '<div class="sec">Aparência</div><div class="card"><div class="seg">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(o => '<button aria-pressed="' + (getTheme() === o[0]) + '" data-a="theme" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div><p class="small muted" style="margin:10px 0 0">Automático segue o modo claro ou escuro do celular ou computador.</p></div>' +
     '<div class="sec">Situações de trabalho</div><div class="card"><p class="muted small">A trilha começa pelas situações que você marcar.</p><div class="chips">' + C.situations.map(s => '<button class="chip" aria-pressed="' + p.situations.includes(s.id) + '" data-a="sit" data-id="' + s.id + '">' + esc(s.label) + '</button>').join('') + '</div>' +
     '<h3 class="mt">Área <span class="small muted">(opcional)</span></h3><div class="chips">' + C.areas.map(a => '<button class="chip" aria-pressed="' + (p.area === a.id) + '" data-a="area" data-id="' + a.id + '">' + esc(a.label) + '</button>').join('') + '</div></div>' +
     '<div class="sec">Acompanhamento</div><div class="card"><p class="small" style="margin:0">' + TRACK_NOTE + '</p></div>' +
@@ -863,7 +894,7 @@ function renderSession() {
   if (S.end) return renderEnd();
   const s = S.steps[S.i], l = S.lesson, sb = S.sub, tgt = Math.max(1, Math.round(STEPS[s][1] * st.profile.goal / 20));
   let h = '<main class="sess"><div class="shead"><button class="ib" data-a="sess-exit" aria-label="Sair da sessão">' + ICON.x + '</button><div class="t">' + (S.kind === 'full' ? esc(modById(l.module).name) : S.kind === 'pratica' ? 'Rodada extra' : 'Só revisão') + '</div><span class="badge" aria-label="Tempo da sessão" id="tmr">' + fmt(Date.now() - S.start) + '</span></div>';
-  if (S.steps.length > 1) h += metro(S.steps, S.i);
+  if (S.steps.length > 1) h += prog(S.steps, S.i);
   let foot = '';
   if (s === 'ouvir') {
     h += '<h1 class="step-title">Ouça a conversa</h1><p class="muted">' + esc(l.title) + '. Ouça antes de ler. Meta: ' + tgt + ' min.</p>' +
@@ -894,7 +925,7 @@ function renderSession() {
   } else if (s === 'repetir') {
     const i = sb.list[sb.k], ln = l.lines[i];
     h += '<h1 class="step-title">Repita junto</h1><p class="muted">Frase ' + (sb.k + 1) + ' de ' + sb.list.length + '. Ouça, depois grave a sua voz. A gravação é apagada quando você passa para a próxima.</p>' +
-      '<div class="card soft"><p class="big">' + esc(ln.en) + '</p><p class="muted">' + esc(ln.pt) + '</p><div class="row"><button class="btn soft" data-a="say" data-t="' + esc(ln.en) + '">' + ICON.play + 'Ouvir</button><button class="btn ghost" data-a="say" data-t="' + esc(ln.en) + '" data-slow="1">' + ICON.slow + 'Devagar</button></div></div>' +
+      '<div class="card"><p class="big">' + esc(ln.en) + '</p><p class="muted">' + esc(ln.pt) + '</p><div class="row"><button class="btn soft" data-a="say" data-t="' + esc(ln.en) + '">' + ICON.play + 'Ouvir</button><button class="btn ghost" data-a="say" data-t="' + esc(ln.en) + '" data-slow="1">' + ICON.slow + 'Devagar</button></div></div>' +
       pronBlock(ln.en, sb.P, 'rep');
     foot = '<button class="btn" data-a="rep-next">' + (sb.k + 1 < sb.list.length ? 'Próxima frase' : 'Continuar') + '</button>';
   } else if (s === 'gramatica') {
@@ -1090,11 +1121,13 @@ const A = {
     if (sb.k >= sb.q.length) nextStep(); else route();
   },
   pf: d => { sub = Object.assign(sub || {}, { f: d.f }); route(); },
+  gf: d => { sub = Object.assign(sub || {}, { gf: d.f }); route(); },
+  theme: d => { try { localStorage.setItem(THEME_KEY, d.v); } catch (e) {} applyTheme(); route(); toast(d.v === 'auto' ? 'Aparência igual à do aparelho.' : d.v === 'dark' ? 'Modo escuro ligado.' : 'Modo claro ligado.'); },
   fav: d => { const p = st.phrases[d.id]; p.fav = !p.fav; save(); route(); },
   again: d => { const p = st.phrases[d.id]; p.box = 0; p.due = today(); if (p.status === 'mastered') p.status = 'learning'; save(); toast('A frase entrou na revisão de hoje.'); route(); },
   addpack: () => { const p = st.profile.area; C.areaPacks[p].forEach((f, i) => addPhrase('area-' + p + '-' + i, f.en, f.pt, 'area')); st.packs.push(p); save(); toast('4 frases entram na sua revisão a partir de amanhã.'); route(); },
-  rule: d => { sub = { rule: d.id }; route(); scrollTop(); },
-  'rule-back': () => { sub = null; route(); scrollTop(); },
+  rule: d => { sub = { rule: d.id, q: sub && sub.q, gf: sub && sub.gf }; route(); scrollTop(); },
+  'rule-back': () => { sub = sub && (sub.q || sub.gf) ? { q: sub.q, gf: sub.gf } : null; route(); scrollTop(); },
   gorule: d => { tab = 'gramatica'; sub = { rule: d.id }; history.replaceState(null, '', '#gramatica'); route(); scrollTop(); },
   practice: d => startPractice([ruleById(d.id)], true),
   weak: () => { const r = C.rules.filter(x => st.grammar[x.id] && st.grammar[x.id].wrong).sort((a, b) => (st.grammar[b.id].wrong / (st.grammar[b.id].right + st.grammar[b.id].wrong)) - (st.grammar[a.id].wrong / (st.grammar[a.id].right + st.grammar[a.id].wrong))).slice(0, 3); startPractice(r, false); },
