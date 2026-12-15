@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.4.4';
+const VERSION = '0.4.5';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -451,7 +451,7 @@ function renderLevel() {
     body = (rec ? '<p class="muted small">Resultado do teste</p><h1>Seu nível: ' + LEVELS[rec] + '</h1><p class="muted">Você acertou ' + OB.right + ' de ' + total + '. A trilha indicada para você é a <b>' + esc(trackById(rt).name) + '</b>.</p>'
       : '<h1>Por qual trilha você quer começar?</h1>') +
       '<p class="muted">' + (rec ? 'Mas a escolha é sua: todas as trilhas ficam abertas. ' : '') + 'Dá para trocar de trilha quando quiser, em Ajustes.</p>' +
-      '<div class="stack mt">' + C.tracks.filter(t => t.id !== 'rev').map(t => '<button class="rule" data-a="lvl-done" data-t="' + t.id + '"><span>' + esc(t.name) + '<span class="small muted" style="display:block;font-weight:500">' + esc(t.desc) + '</span></span>' +
+      '<div class="stack mt">' + C.tracks.filter(t => t.id !== 'rev').map(t => '<button class="rule pick" data-a="lvl-done" data-t="' + t.id + '"><span>' + esc(t.name) + '<span class="small muted" style="display:block;font-weight:500">' + esc(t.desc) + '</span></span>' +
         (t.id === rt ? '<span class="badge green">Indicada</span>' : ICON.next.replace('<svg', '<svg width="22" height="22"')) + '</button>').join('') + '</div>';
   } else if (OB.i < T.listen.length) {
     const q = T.listen[OB.i]; if (!OB.opts) OB.opts = shuffle(q.opts.map((t, k) => ({ t, k })));
@@ -786,7 +786,7 @@ function renderSettings() {
   const ct = curTrack();
   let h = '<div class="top"><h1 style="margin:0">Ajustes</h1></div>' +
     '<div class="sec">Trilha</div><div class="card"><p class="muted small">Todas as trilhas ficam abertas. ' + (p.recTrack ? 'O teste indicou a trilha ' + esc(trackById(p.recTrack).name) + '.' : 'Escolha a que quiser praticar.') + '</p><div class="stack">' +
-    C.tracks.map(t => '<button class="rule" data-a="set-track" data-id="' + t.id + '" aria-pressed="' + (t.id === ct) + '"' + (t.id === ct ? ' style="border-color:var(--blue);border-width:2px"' : '') + '><span>' + esc(t.name) + '<span class="small muted" style="display:block;font-weight:500">' + esc(t.desc) + '</span></span>' +
+    C.tracks.map(t => '<button class="rule pick" data-a="set-track" data-id="' + t.id + '" aria-pressed="' + (t.id === ct) + '"><span>' + esc(t.name) + '<span class="small muted" style="display:block;font-weight:500">' + esc(t.desc) + '</span></span>' +
       (t.id === ct ? '<span class="badge blue">Atual</span>' : t.id === p.recTrack ? '<span class="badge green">Indicada</span>' : '') + '</button>').join('') + '</div>' +
     '<button class="btn ghost full mt" data-a="retest">Refazer o teste de nível</button></div>' +
     '<div class="sec">Prática</div><div class="card"><h3>Meta diária</h3>' + seg('goal', [[10, '10 min'], [20, '20 min'], [30, '30 min']]) +
