@@ -254,3 +254,18 @@ input.in:focus,textarea.in:focus,select.in:focus{border-color:var(--blue);outlin
 .tbl tbody tr{cursor:pointer}
 @media(max-width:600px){.tbl thead{display:none}.tbl tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.tbl td{display:flow-root;border:0;padding:2px 0 2px 7.5em}.tbl td::before{content:attr(data-l);float:left;width:7em;margin-left:-7.5em;color:var(--muted)}}
 details summary{list-style-position:inside}
+
+/* tradutor e menu com seis itens */
+.tabs nav.t6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tabs nav.t6 .tab{font-size:12px}
+.tabs nav.t6 .tab svg{width:46px;padding:4px 11px}
+.seg.tr button{font-size:15px;line-height:1.2;padding:4px 6px}
+.trout{font-size:22px;font-weight:600;line-height:1.4;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.trtalk{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.trtalk .btn{flex-direction:column;min-height:96px;gap:4px;padding:12px;text-align:center;line-height:1.2}
+.trtalk .btn small{font-weight:600;font-size:14px;opacity:.85}
+.trlog{display:grid;gap:10px}
+.trmsg{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--soft)}
+.trmsg.eu{background:var(--blue-soft)}
+.trmsg .tx{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.trmsg b{font-size:18px;overflow-wrap:anywhere}

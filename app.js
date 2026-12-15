@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.4.8';
+const VERSION = '0.4.9';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -32,6 +32,7 @@ const ICON = {
   gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   play: I('<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
   mic: I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  trans: I('<path d="M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 3-3 7-6 8"/><path d="M13 21l4-9 4 9M14.5 18h5"/>'),
   stop: I('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>'),
   star: I('<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>'),
   starf: I('<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="currentColor"/>'),
@@ -176,11 +177,11 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const Rec = { stream: null, mr: null, chunks: [], url: null, sr: null, srKill: null, stopWait: null };
 /* Escuta uma frase. Sempre termina: se o navegador não abrir o reconhecimento em 6 segundos, ou
    não responder nada, o app desiste sozinho e explica o motivo. */
-function listen(onAudio) {
+function listen(onAudio, lang) {
   return new Promise((res, rej) => {
     if (!SR) { rej(new Error('nosr')); return; }
     let r; try { r = new SR(); } catch (e) { rej(e); return; }
-    r.lang = st.profile.accent; r.interimResults = false; r.maxAlternatives = 4; r.continuous = false;
+    r.lang = lang || st.profile.accent; r.interimResults = false; r.maxAlternatives = 4; r.continuous = false;
     const got = [], T = []; let done = false, alive = false;
     const finish = (err, val) => {
       if (done) return; done = true; T.forEach(clearTimeout); Rec.sr = null; Rec.srKill = null;
@@ -553,9 +554,9 @@ function pronStop() { if (Rec.srKill) Rec.srKill(); else if (Rec.sr) { try { Rec
 
 /* ---------- telas principais ---------- */
 function shell(content) {
-  const T = [['hoje', 'Hoje', ICON.home], ['frases', 'Frases', ICON.list], ['gramatica', 'Gramática', ICON.book], ['progresso', 'Progresso', ICON.chart], ['ajustes', 'Ajustes', ICON.gear]];
+  const T = [['hoje', 'Hoje', ICON.home], ['frases', 'Frases', ICON.list], ['gramatica', 'Gramática', ICON.book], ['traduzir', 'Traduzir', ICON.trans], ['progresso', 'Progresso', ICON.chart], ['ajustes', 'Ajustes', ICON.gear]];
   if (asStudent) content = '<div class="notice blue"><div class="grow">Você está no app de estudo. <button class="link" data-a="tutor-back" style="padding:0">Voltar ao painel do tutor</button></div></div><div style="height:12px"></div>' + content;
-  app().innerHTML = '<main class="wrap">' + content + '</main><div class="tabs"><nav aria-label="Menu principal">' +
+  app().innerHTML = '<main class="wrap">' + content + '</main><div class="tabs"><nav class="t6" aria-label="Menu principal">' +
     T.map(t => '<a class="tab" href="#' + t[0] + '" ' + (tab === t[0] ? 'aria-current="page"' : '') + '>' + t[2] + '<span>' + t[1] + '</span></a>').join('') + '</nav></div>';
 }
 /* aparência: claro, escuro ou igual ao aparelho; fica guardado só neste aparelho */
@@ -988,6 +989,143 @@ function renderEnd() {
   app().innerHTML = h;
 }
 
+/* ---------- tradutor: texto e voz, entre português e inglês ----------
+   Primeiro tenta traduzir no próprio aparelho (tradutor embutido do Chrome no computador, quando existe).
+   Se não der, usa o serviço grátis MyMemory (até 5.000 letras por dia por aparelho ou rede, 500 bytes por pedido).
+   Nada do que é traduzido fica salvo no app. */
+const TR = { dir: 'pt', text: '', out: '', via: '', busy: false, err: '', lis: '', conv: [] };
+const trLangs = dir => {
+  const en = st ? st.profile.accent : 'en-US';
+  return dir === 'pt' ? { from: 'pt-BR', to: en } : { from: en, to: 'pt-BR' };
+};
+const trName = l => /^pt/i.test(l) ? 'Português' : 'Inglês';
+const TR_ERR = {
+  offline: 'Sem internet agora. Conecte-se e tente de novo.',
+  rede: 'Não consegui falar com o serviço de tradução. Confira a internet e tente de novo.',
+  cota: 'O limite grátis de tradução de hoje acabou nesta rede. Amanhã ele volta.',
+  servico: 'O serviço de tradução não respondeu direito. Tente de novo em instantes.',
+  longo: 'O texto é longo demais. Traduza até 1.500 letras por vez.'
+};
+function trBytes(s) { try { return new TextEncoder().encode(s).length; } catch (e) { return s.length * 2; } }
+function trChunks(text) {
+  const parts = text.replace(/[ \t]+/g, ' ').trim().match(/[^.!?\n]+[.!?]*\s*|\n+/g) || [text];
+  const out = []; let cur = '';
+  const push = () => { if (cur.trim()) out.push(cur.trim()); cur = ''; };
+  for (let p of parts) {
+    while (trBytes(p) > 450) {
+      const w = p.split(' '); let a = '';
+      while (w.length && trBytes(a + w[0] + ' ') <= 450) a += w.shift() + ' ';
+      if (!a) a = w.shift() + ' ';
+      push(); out.push(a.trim()); p = w.join(' ');
+    }
+    if (trBytes(cur + p) > 450) push();
+    cur += p;
+  }
+  push();
+  return out;
+}
+function trClean(s) { const d = document.createElement('textarea'); d.innerHTML = String(s || ''); return d.value; }
+async function trDevice(text, from, to) {
+  if (!('Translator' in self)) return null;
+  try {
+    const o = { sourceLanguage: from.slice(0, 2), targetLanguage: to.slice(0, 2) };
+    if (await Translator.availability(o) !== 'available') return null;
+    const t = await Translator.create(o);
+    const r = await t.translate(text);
+    try { t.destroy(); } catch (e) {}
+    return r || null;
+  } catch (e) { return null; }
+}
+async function trWeb(text, from, to) {
+  const out = [];
+  for (const c of trChunks(text)) {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
+    let j;
+    try {
+      const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(c) + '&langpair=' + encodeURIComponent(from + '|' + to), { signal: ctl.signal });
+      j = await r.json();
+    } catch (e) { throw new Error(navigator.onLine === false ? 'offline' : 'rede'); }
+    finally { clearTimeout(tm); }
+    const tx = j && j.responseData && j.responseData.translatedText;
+    if (j && (j.quotaFinished || +j.responseStatus === 429 || /^MYMEMORY WARNING/i.test(tx || ''))) throw new Error('cota');
+    if (!j || +j.responseStatus !== 200 || !tx) throw new Error('servico');
+    out.push(trClean(tx));
+  }
+  return out.join(' ');
+}
+async function translate(text, from, to) {
+  const d = await trDevice(text, from, to);
+  if (d) return { out: d, via: 'aparelho' };
+  return { out: await trWeb(text, from, to), via: 'web' };
+}
+function speakIn(text, lang) {
+  if (/^en/i.test(lang)) return speak(text);
+  return new Promise(res => {
+    if (!TTS.ok) { res(false); return; }
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const v = TTS.voices.find(x => /^pt[-_]br/i.test(x.lang)) || TTS.voices.find(x => /^pt/i.test(x.lang));
+      if (v) u.voice = v;
+      u.lang = v ? v.lang : 'pt-BR'; u.rate = 1;
+      u.onend = () => res(true); u.onerror = () => res(false);
+      speechSynthesis.speak(u);
+    } catch (e) { res(false); }
+  });
+}
+function trMicMsg(e) {
+  const m = e && e.message;
+  if (m === 'nosr') return 'Este navegador não reconhece a fala. Use o Chrome ou o Edge, ou digite o texto.';
+  if (m === 'not-allowed' || m === 'service-not-allowed') return 'O microfone está bloqueado para o app. Libere o microfone nas permissões do navegador e tente de novo.';
+  if (m === 'audio-capture') return 'Não encontrei um microfone. Confira se ele está ligado e escolhido no computador.';
+  if (m === 'network') return 'O reconhecimento de fala precisa de internet. Confira a conexão.';
+  return 'Não ouvi nada. Toque de novo e fale perto do microfone.';
+}
+const trShow = () => { if (user && st && tab === 'traduzir' && !S) route(); };
+async function trRun() {
+  const t = (TR.text || '').trim();
+  if (!t) { toast('Digite ou fale um texto primeiro.'); return; }
+  TR.err = ''; TR.out = '';
+  if (t.length > 1500) { TR.err = TR_ERR.longo; trShow(); return; }
+  const L = trLangs(TR.dir); TR.busy = true; trShow();
+  try { const r = await translate(t, L.from, L.to); TR.out = r.out; TR.via = r.via; }
+  catch (e) { TR.err = TR_ERR[e.message] || TR_ERR.servico; }
+  TR.busy = false; trShow();
+}
+async function trHear(lang, who) {
+  if (TR.lis) return null;
+  stopSpeak(); TR.err = ''; TR.lis = who; trShow();
+  let got = null;
+  try { const alts = await listen(null, lang); got = alts && alts[0] ? alts[0].trim() : ''; if (!got) throw new Error('noaudio'); }
+  catch (e) { TR.err = trMicMsg(e); got = null; }
+  TR.lis = ''; trShow();
+  return got;
+}
+function renderTranslate() {
+  const L = trLangs(TR.dir), pt = TR.dir === 'pt';
+  const talk = (who, a, b) => '<button class="btn ' + (who === 'eu' ? '' : 'soft') + '" data-a="' + (TR.lis === who ? 'tr-stop' : 'tr-talk') + '" data-w="' + who + '" ' + (TR.lis && TR.lis !== who ? 'disabled' : '') + '>' +
+    (TR.lis === who ? ICON.stop + 'Parar' : ICON.mic + a) + '<small>' + (TR.lis === who ? 'Ouvindo…' : b) + '</small></button>';
+  let h = '<div class="top"><h1 style="margin:0">Traduzir</h1></div><p class="muted">Digite ou fale. O app traduz entre português e inglês e lê a tradução em voz alta.</p>' +
+    '<div class="seg tr" role="group" aria-label="Sentido da tradução"><button aria-pressed="' + pt + '" data-a="tr-dir" data-v="pt">Português → Inglês</button><button aria-pressed="' + !pt + '" data-a="tr-dir" data-v="en">Inglês → Português</button></div>' +
+    '<div class="card mt"><label class="small muted" for="trin">' + trName(L.from) + '</label>' +
+    '<textarea id="trin" class="in mt" data-in="tr" lang="' + (pt ? 'pt-BR' : 'en') + '" maxlength="1500" placeholder="' + (pt ? 'Digite em português' : 'Type in English') + '">' + esc(TR.text) + '</textarea>' +
+    '<div class="row mt"><button class="btn ghost" data-a="' + (TR.lis === 'box' ? 'tr-stop' : 'tr-mic') + '" ' + (TR.lis && TR.lis !== 'box' ? 'disabled' : '') + '>' + (TR.lis === 'box' ? ICON.stop + 'Parar' : ICON.mic + 'Falar') + '</button>' +
+    '<button class="btn grow" data-a="tr-go" ' + (TR.busy ? 'disabled' : '') + '>' + (TR.busy ? 'Traduzindo…' : 'Traduzir') + '</button></div>' +
+    (TR.lis === 'box' ? '<p class="small muted mt" role="status">Ouvindo… fale em ' + trName(L.from).toLowerCase() + '.</p>' : '') + '</div>';
+  if (TR.err) h += '<div class="notice mt" role="alert">' + esc(TR.err) + '</div>';
+  if (TR.out) h += '<div class="card mt"><div class="row"><span class="small muted grow">' + trName(L.to) + '</span><button class="link small" data-a="tr-swap">Inverter</button></div>' +
+    '<p class="trout" lang="' + (pt ? 'en' : 'pt-BR') + '">' + esc(TR.out) + '</p>' +
+    '<div class="row mt"><button class="btn soft grow" data-a="tr-say">' + ICON.play + 'Ouvir</button><button class="btn ghost grow" data-a="tr-copy">Copiar</button></div>' +
+    '<p class="small muted mt">' + (TR.via === 'aparelho' ? 'Traduzido no próprio aparelho.' : 'Traduzido pelo serviço MyMemory.') + '</p></div>';
+  h += '<div class="sec">Conversa por voz</div><div class="card"><p class="muted small" style="margin-top:0">Para conversar com quem fala inglês: toque no seu botão, fale, e o app diz a tradução em voz alta.</p>' +
+    '<div class="trtalk">' + talk('eu', 'Eu falo', 'em português') + talk('outro', 'Outra pessoa', 'fala em inglês') + '</div>' +
+    (TR.conv.length ? '<div class="trlog mt">' + TR.conv.map((c, i) => '<div class="trmsg ' + c.who + '"><div class="tx"><span class="small muted">' + (c.who === 'eu' ? 'Você: ' : 'Outra pessoa: ') + esc(c.src) + '</span><b lang="' + (/^pt/i.test(c.to) ? 'pt-BR' : 'en') + '">' + esc(c.out) + '</b></div>' +
+      '<button class="ib" data-a="tr-say-c" data-i="' + i + '" aria-label="Ouvir de novo">' + ICON.play + '</button></div>').join('') + '</div>' +
+      '<button class="link small mt" data-a="tr-conv-clear">Limpar conversa</button>' : '') + '</div>' +
+    '<p class="small muted mt">Para traduzir, o texto vai para o serviço grátis MyMemory, a não ser que o navegador traduza no próprio aparelho. Evite informações confidenciais da empresa. Nada fica salvo no app.</p>';
+  shell(h);
+}
+
 /* ---------- rotas ---------- */
 function route() {
   if (!user) return renderAuth();
@@ -995,12 +1133,12 @@ function route() {
   if (role === 'aluno' && acc && acc.status !== 'liberado') return renderWait();
   if (!st.profile.onboarded) return OB && OB.step === 'perfil' ? renderProfile() : renderLevel();
   if (S) return renderSession();
-  ({ hoje: renderHome, frases: renderPhrases, gramatica: renderGrammar, progresso: renderProgress, ajustes: renderSettings }[tab] || renderHome)();
+  ({ hoje: renderHome, frases: renderPhrases, gramatica: renderGrammar, traduzir: renderTranslate, progresso: renderProgress, ajustes: renderSettings }[tab] || renderHome)();
 }
 function setTab() {
   if (user && role === 'tutor' && !asStudent) return Tutor.onHash();
   const t = (location.hash || '').replace('#', '');
-  const nt = ['hoje', 'frases', 'gramatica', 'progresso', 'ajustes'].includes(t) ? t : 'hoje';
+  const nt = ['hoje', 'frases', 'gramatica', 'traduzir', 'progresso', 'ajustes'].includes(t) ? t : 'hoje';
   if (nt !== tab) { tab = nt; sub = null; X = null; } else if (!t) tab = 'hoje';
   if (user && st) { route(); scrollTop(); }
 }
@@ -1008,6 +1146,22 @@ window.addEventListener('hashchange', setTab);
 
 /* ---------- ações ---------- */
 const A = {
+  'tr-dir': d => { if (TR.lis || TR.busy) return; if (TR.dir !== d.v) { TR.dir = d.v; TR.out = ''; TR.err = ''; } route(); },
+  'tr-swap': () => { if (TR.lis || TR.busy) return; const o = TR.out; TR.dir = TR.dir === 'pt' ? 'en' : 'pt'; TR.text = o; TR.out = ''; TR.err = ''; route(); },
+  'tr-go': () => trRun(),
+  'tr-mic': async () => { const g = await trHear(trLangs(TR.dir).from, 'box'); if (g) { TR.text = TR.text.trim() ? TR.text.trim() + ' ' + g : g; await trRun(); } },
+  'tr-stop': () => { if (Rec.srKill) Rec.srKill(); },
+  'tr-say': () => { if (TR.out) speakIn(TR.out, trLangs(TR.dir).to); },
+  'tr-copy': async () => { try { await navigator.clipboard.writeText(TR.out); toast('Tradução copiada.'); } catch (e) { toast('Não consegui copiar. Selecione o texto e copie.'); } },
+  'tr-talk': async d => {
+    const en = st.profile.accent, eu = d.w === 'eu', from = eu ? 'pt-BR' : en, to = eu ? en : 'pt-BR';
+    const g = await trHear(from, d.w); if (!g) return;
+    TR.busy = true; trShow();
+    try { const r = await translate(g, from, to); TR.conv.unshift({ who: d.w, src: g, out: r.out, to }); TR.conv = TR.conv.slice(0, 20); TR.busy = false; trShow(); speakIn(r.out, to); }
+    catch (e) { TR.busy = false; TR.err = TR_ERR[e.message] || TR_ERR.servico; trShow(); }
+  },
+  'tr-say-c': d => { const c = TR.conv[+d.i]; if (c) speakIn(c.out, c.to); },
+  'tr-conv-clear': () => { TR.conv = []; route(); },
   dlg: d => closeDlg(+d.v),
   say: d => speak(d.t, { slow: d.slow === '1' }),
   authmode: d => { authMode = d.m; authErr = ''; renderAuth(); },
@@ -1167,6 +1321,7 @@ document.addEventListener('input', e => {
   const k = e.target.dataset && e.target.dataset.in; if (!k) return;
   if ((k === 'ans' || k === 'rvans') && S) S.sub.ans = e.target.value;
   if (k === 'exans' && X) X.typed = e.target.value;
+  if (k === 'tr') TR.text = e.target.value;
   if (k.startsWith('t-')) Tutor.input(k, e.target.value);
   if (k === 'q') {
     sub = Object.assign(sub || {}, { q: e.target.value });
@@ -1184,7 +1339,7 @@ setInterval(() => { const t = $('#tmr'); if (t && S && !S.end) t.textContent = f
 
 /* ---------- início ---------- */
 function boot() {
-  const t = (location.hash || '').replace('#', ''); if (['hoje', 'frases', 'gramatica', 'progresso', 'ajustes'].includes(t)) tab = t;
+  const t = (location.hash || '').replace('#', ''); if (['hoje', 'frases', 'gramatica', 'traduzir', 'progresso', 'ajustes'].includes(t)) tab = t;
   app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>English at Work</div><p class="muted mt">Carregando…</p></main>';
   Auth.init((u, err) => { if (u) afterLogin(u, false); else { user = null; authErr = err || ''; renderAuth(); } });
   if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
