@@ -241,7 +241,7 @@ window.Tutor = (function () {
     let h = '<div class="top"><h1 style="margin:0">Conta</h1></div><div class="card"><div class="setrow"><span>Nome</span><b>' + U.esc(u.name || '—') + '</b></div><div class="setrow"><span>E-mail</span><b style="overflow-wrap:anywhere;text-align:right">' + U.esc(u.email) + '</b></div><div class="setrow"><span>Papel</span><span class="badge blue">Tutor</span></div></div>' +
       '<div class="card mt"><h3>Como o acompanhamento funciona</h3><p class="small">Cada aluno pede acesso ao criar a conta, e só entra depois que você libera. Você também pode liberar um e-mail antes.</p><p class="small">O app guarda os resultados de cada exercício: minutos, dias de estudo, acertos e erros e a nota de pronúncia. As gravações de voz não são guardadas.</p><p class="small" style="margin:0">Os alunos veem nos Ajustes que o tutor acompanha o progresso deles.</p></div>' +
       '<div class="stack mt"><button class="btn soft full" data-a="t-student">Abrir o app de estudo</button><button class="btn ghost full" data-a="logout">Sair da conta</button></div>' +
-      '<p class="small muted mt center">Inglês no Trabalho · painel do tutor' + (Auth.remote ? '' : ' · teste neste aparelho') + '</p>';
+      '<p class="small muted mt center">English at Work · painel do tutor' + (Auth.remote ? '' : ' · teste neste aparelho') + '</p>';
     shell(h);
   }
 
@@ -304,7 +304,7 @@ window.Tutor = (function () {
         await Auth.setAccess(email, Object.assign({ status: 'liberado', liberado: Date.now() }, nome || !ex ? { nome: nome || (ex && ex.nome) || '' } : {}));
         await load(true);
         const link = location.href.split('#')[0];
-        T.msg = 'Oi' + (nome ? ', ' + U.first(nome) : '') + '! Liberei o seu acesso ao app Inglês no Trabalho. Entre por ' + link + ' com o e-mail ' + email + ', por senha ou pelo Google.';
+        T.msg = 'Oi' + (nome ? ', ' + U.first(nome) : '') + '! Liberei o seu acesso ao app English at Work. Entre por ' + link + ' com o e-mail ' + email + ', por senha ou pelo Google.';
         U.toast('E-mail liberado.'); render();
       } catch (e) { U.toast(e.message || 'Não foi possível liberar agora.'); }
     }

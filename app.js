@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.4.6';
+const VERSION = '0.4.7';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -388,7 +388,7 @@ function renderAuth() {
       '<button class="btn full mt" ' + (busy ? 'disabled' : '') + '>' + (busy ? 'Aguarde…' : c ? 'Criar conta' : 'Entrar') + '</button></form>' +
       (c ? '' : '<p class="center"><button class="link" data-a="authmode" data-m="esqueci">Esqueci a senha</button></p>');
   }
-  app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>Inglês no Trabalho</div>' +
+  app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>English at Work</div>' +
     '<section class="pitch"><h1>Inglês para o seu dia a dia na empresa</h1><ul>' +
     '<li>Pratique 20 minutos por dia com conversas reais de trabalho.</li>' +
     '<li>Treine pronúncia, gramática e as frases de reuniões, ligações e e-mails.</li>' +
@@ -400,7 +400,7 @@ async function afterLogin(u, isNew) {
   catch (e) { console.error(e && e.stack); renderProblem((e && e.message) || 'Não consegui abrir o app agora.'); }
 }
 function renderProblem(m) {
-  app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>Inglês no Trabalho</div>' +
+  app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>English at Work</div>' +
     '<div class="notice mt"><div class="grow"><b>Não deu para abrir o app</b><p class="small" style="margin:6px 0 0">' + esc(m) + '</p></div></div>' +
     '<button class="btn full mt" data-a="reload">Tentar de novo</button><button class="btn ghost full mt" data-a="logout-now">Sair da conta</button></main>';
 }
@@ -429,7 +429,7 @@ function lvlRec() {
 const TRACK_NOTE = 'O tutor do seu grupo acompanha o seu progresso: dias de estudo, minutos, acertos e erros e a nota de pronúncia. As gravações da sua voz não são guardadas.';
 function renderWait() {
   const blocked = acc && acc.status === 'bloqueado';
-  app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>Inglês no Trabalho</div>' +
+  app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>English at Work</div>' +
     (blocked ? '<h1>Seu acesso está pausado</h1><p class="muted">O tutor do grupo pausou o seu acesso. Fale com ele para voltar a estudar. O seu histórico continua guardado.</p>'
       : '<h1>Quase lá, ' + esc(first(user.name) || 'tudo bem') + '</h1><p class="muted">O seu pedido de acesso foi para o tutor do grupo. Assim que ele liberar, o app abre para você.</p>' +
         '<div class="card soft mt"><p class="small" style="margin:0">' + TRACK_NOTE + '</p></div>' +
@@ -804,7 +804,7 @@ function renderSettings() {
     '<div class="setrow"><button class="link" data-a="privacy">Política de privacidade</button></div></div>' +
     (installEvt ? '<button class="btn soft full mt" data-a="install">Instalar o app no celular</button>' : '<p class="small muted mt">Para instalar no iPhone: no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.</p>') +
     '<div class="stack mt"><button class="btn ghost full" data-a="logout">Sair da conta</button><button class="btn danger full" data-a="delacc">Excluir minha conta</button></div>' +
-    '<p class="small muted mt center">Inglês no Trabalho · versão ' + VERSION + (Auth.remote ? '' : ' · teste neste aparelho') + '</p>';
+    '<p class="small muted mt center">English at Work · versão ' + VERSION + (Auth.remote ? '' : ' · teste neste aparelho') + '</p>';
   shell(h);
 }
 
@@ -1185,7 +1185,7 @@ setInterval(() => { const t = $('#tmr'); if (t && S && !S.end) t.textContent = f
 /* ---------- início ---------- */
 function boot() {
   const t = (location.hash || '').replace('#', ''); if (['hoje', 'frases', 'gramatica', 'progresso', 'ajustes'].includes(t)) tab = t;
-  app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>Inglês no Trabalho</div><p class="muted mt">Carregando…</p></main>';
+  app().innerHTML = '<main class="auth"><div class="brand"><span class="logo">' + ICON.logo + '</span>English at Work</div><p class="muted mt">Carregando…</p></main>';
   Auth.init((u, err) => { if (u) afterLogin(u, false); else { user = null; authErr = err || ''; renderAuth(); } });
   if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 }
