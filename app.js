@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.4.0';
+const VERSION = '0.4.2';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -43,7 +43,7 @@ const ICON = {
   eye: I('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   redo: I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>'),
   flame: I('<path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2 0-4-1-6-3 3-5 7-5 12 0 4 3 7 7 7z"/>'),
-  logo: I('<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2" fill="currentColor"/>', ' style="color:#fff"'),
+  logo: '<svg viewBox="96 104 344 344" aria-hidden="true" style="width:30px;height:30px"><path d="M150 124h212a46 46 0 0 1 46 46v138a46 46 0 0 1-46 46H214l-70 54v-54a46 46 0 0 1-40-46V170a46 46 0 0 1 46-46z" fill="#fff"/><g stroke="#0a5cff" stroke-width="22" stroke-linecap="round"><path d="M168 220v38M206 196v86M244 172v134M282 204v70M320 222v34"/></g><circle cx="372" cy="364" r="62" fill="#3fd08d" stroke="#0a5cff" stroke-width="14"/><path d="M344 364l20 20 36-40" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.9z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>'
 };
 
@@ -460,29 +460,28 @@ function pronBlock(target, P, ctx) {
   return '<div class="center mt"><button class="mic" data-a="pron-go" data-ctx="' + ctx + '" aria-label="Gravar">' + ICON.mic + '</button><p class="muted">Toque e fale a frase</p></div>';
 }
 /* grava e, se houver reconhecimento de fala, dá a nota */
-/* No celular (Android e iPhone), o microfone só atende um de cada vez: se o app grava, o
-   reconhecimento de fala fica sem som e não dá nota. Por isso, no celular, o app só reconhece. */
-const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
-  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));
+/* O microfone atende um de cada vez em muitos celulares e computadores: se o app grava ao mesmo
+   tempo, o reconhecimento de fala fica sem som e não dá nota. Por isso, onde há reconhecimento de
+   fala, o app só reconhece; a gravação para ouvir a própria voz fica para navegadores sem ele. */
 function srWhy(code, gravou) {
   const ouvir = gravou ? ' Ouça a sua voz e compare.' : ' Compare pelo ouvido.';
-  if (code === 'not-allowed' || code === 'service-not-allowed') return 'O microfone está bloqueado para o app. Libere o microfone nas permissões do app ou do Chrome para ter a nota.';
-  if (code === 'no-speech') return 'Não ouvi a sua voz. Toque no microfone e fale logo em seguida, perto do celular.';
-  if (code === 'audio-capture') return 'Outro app está usando o microfone. Feche-o e tente de novo.';
-  if (code === 'network') return 'O reconhecimento de fala precisa de internet.' + ouvir;
+  if (code === 'not-allowed' || code === 'service-not-allowed') return 'O microfone está bloqueado para o app. Libere o microfone nas permissões do navegador (o cadeado ao lado do endereço, no computador) para ter a nota.';
+  if (code === 'no-speech') return 'Não ouvi a sua voz. Toque no microfone e fale logo em seguida, perto do microfone.';
+  if (code === 'audio-capture') return 'O microfone não respondeu. Veja se ele está ligado e escolhido no navegador, feche outros apps que usam o microfone e tente de novo.';
+  if (code === 'network') return 'O reconhecimento de fala precisa de internet. No computador, ele funciona no Chrome e no Edge.' + ouvir;
   return 'O reconhecimento de fala não respondeu agora.' + ouvir;
 }
 async function pronGo(target, holder) {
   stopSpeak();
   const P = { phase: 'rec' }; holder.P = P; route();
-  const recOK = (SR && MOBILE) ? false : await recStart();
+  const recOK = SR ? false : await recStart();
   let heard = null, why = '';
   if (SR) {
     try { heard = await listen(); if (!heard.length) { heard = null; why = srWhy('no-speech', recOK); } }
     catch (e) { heard = null; why = srWhy(e.message, recOK); }
   } else if (recOK) {
     await new Promise(r => { Rec.stopWait = r; setTimeout(r, 12000); });
-    why = 'Este navegador não dá nota de pronúncia. Ouça a sua voz e compare.';
+    why = 'Este navegador não dá nota de pronúncia. Ouça a sua voz e compare, ou use o Chrome ou o Edge para ter a nota.';
   } else {
     why = 'Fale a frase em voz alta e compare com o original.';
   }
