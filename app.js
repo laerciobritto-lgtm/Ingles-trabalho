@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -72,14 +72,23 @@ const TRACK_LV = { base: 'b1', inter: 'i1', avanc: 'a1', flu: 'f1', rev: 'b1' };
 const NEXT_TRACK = { base: 'inter', inter: 'avanc', avanc: 'flu', flu: 'rev' };
 const trackById = id => C.tracks.find(t => t.id === id) || C.tracks[0];
 function curTrack() { const t = st.profile.track; return C.tracks.some(x => x.id === t) ? t : (LV_TRACK[st.profile.level] || 'base'); }
-/* ordem de uma trilha: o primeiro módulo dela, depois as situações escolhidas, depois o resto */
+/* ordem de uma trilha: da lição mais fácil para a mais difícil, em degraus (C.trackOrder).
+   Dentro de cada degrau, primeiro as lições das situações escolhidas. Lição que não estiver
+   na lista vai para o fim, para nunca sumir da trilha. */
 function track(id) {
   id = id || curTrack();
   if (id === 'rev') return revOrder();
-  const sel = st.profile.situations || [], ms = C.modules.filter(m => m.track === id), mods = [ms[0].id];
-  ms.forEach(m => { if (!mods.includes(m.id) && sel.includes(m.sit)) mods.push(m.id); });
-  ms.forEach(m => { if (!mods.includes(m.id)) mods.push(m.id); });
-  return mods.flatMap(mid => C.lessons.filter(l => l.module === mid));
+  const sel = st.profile.situations || [], byId = lid => C.lessons.find(l => l.id === lid);
+  const inTrack = C.lessons.filter(l => (modById(l.module).track || 'base') === id);
+  const tiers = (C.trackOrder && C.trackOrder[id]) || [inTrack.map(l => l.id)];
+  const out = [];
+  tiers.forEach(tier => {
+    const ls = tier.map(byId).filter(l => l && !out.includes(l));
+    const pref = l => sel.includes(modById(l.module).sit);
+    ls.filter(pref).concat(ls.filter(l => !pref(l))).forEach(l => out.push(l));
+  });
+  inTrack.forEach(l => { if (!out.includes(l)) out.push(l); });
+  return out;
 }
 /* Revisão geral: lições já feitas de qualquer trilha, primeiro as das regras com mais erros,
    sem repetir as três últimas. Sem nenhuma feita, usa o Básico. */
@@ -422,10 +431,11 @@ const newOB = () => ({ step: 'nivel', i: -1, right: 0, hits: { b: 0, i: 0, a: 0,
 /* recomendação do teste: precisa acertar o nível de baixo para subir */
 function lvlRec() {
   const h = OB.hits;
-  if (h.a >= 2 && h.i >= 2 && h.b >= 5 && h.f >= 1) return 'f1';
-  if (h.a >= 2 && h.i >= 2 && h.b >= 4) return 'a1';
-  if (h.i >= 2 && h.b >= 4) return 'i1';
-  return h.b >= 5 ? 'b2' : 'b1';
+  /* 8 perguntas do básico, 4 do intermediário, 4 do avançado e 2 da fluência */
+  if (h.a >= 3 && h.i >= 3 && h.b >= 7 && h.f >= 2) return 'f1';
+  if (h.a >= 3 && h.i >= 3 && h.b >= 6) return 'a1';
+  if (h.i >= 3 && h.b >= 6) return 'i1';
+  return h.b >= 7 ? 'b2' : 'b1';
 }
 const TRACK_NOTE = 'O tutor do seu grupo acompanha o seu progresso: dias de estudo, minutos, acertos e erros e a nota de pronúncia. As gravações da sua voz não são guardadas.';
 function renderWait() {
@@ -445,7 +455,7 @@ function renderLevel() {
   const T = C.levelTest, total = T.listen.length + T.speak.length;
   let body;
   if (OB.i < 0) {
-    body = '<h1>Teste de nível</h1><p class="muted">Leva uns 4 minutos. Você ouve ' + T.listen.length + ' frases de trabalho, do básico ao avançado, e repete ' + T.speak.length + ' em voz alta. No fim, o app indica se você está no Básico, Intermediário, Avançado ou Fluente.</p><p class="muted">Depois você escolhe por qual trilha começar. Todas ficam abertas.</p>' +
+    body = '<h1>Teste de nível</h1><p class="muted">Leva uns 5 minutos. Você ouve ' + T.listen.length + ' frases de trabalho, do básico ao avançado, e repete ' + T.speak.length + ' em voz alta. No fim, o app indica se você está no Básico, Intermediário, Avançado ou Fluente.</p><p class="muted">Depois você escolhe por qual trilha começar. Todas ficam abertas.</p>' +
       '<div class="stack mt"><button class="btn full" data-a="lvl-start">Começar o teste</button><button class="btn full ghost" data-a="lvl-skip">Pular o teste</button></div>';
   } else if (OB.i >= total) {
     const rec = OB.skipped ? null : lvlRec(), rt = rec && LV_TRACK[rec];

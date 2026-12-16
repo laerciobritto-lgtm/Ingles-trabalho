@@ -644,6 +644,35 @@ window.CONTENT = (function () {
   ];
 
   /* Vocabulário de cada lição: 5 palavras-chave do diálogo com a tradução no sentido usado. */
+  /* Ordem de cada trilha, da lição mais fácil para a mais difícil, em degraus.
+     Dentro de um degrau, as lições das situações que o aluno escolheu vêm primeiro.
+     O progresso fica guardado pelo id da lição, então mudar a ordem não apaga nada. */
+  const trackOrder = {
+    base: [
+      ['k35', 'k36', 'k37', 'k39', 'k40'],
+      ['m1a', 'k41', 'k43', 'k44', 'k45'],
+      ['k38', 'k42', 'k46', 'm2a', 'm2b'],
+      ['m4a', 'm5a', 'm6b', 'm6a', 'm3b'],
+      ['m5b', 'm4b', 'm3a', 'm1b', 'm7b', 'm7a']
+    ],
+    inter: [
+      ['k47', 'k48', 'k49', 'k54', 'k50'],
+      ['k53', 'k51', 'i8a', 'i8b'],
+      ['i11b', 'i10a', 'i9b', 'i9a'],
+      ['i11a', 'i10b']
+    ],
+    avanc: [
+      ['k56', 'k55', 'k58'],
+      ['a14a', 'a12b', 'a13a', 'a14b'],
+      ['a12a', 'a13b']
+    ],
+    flu: [
+      ['k52', 'f15a', 'k57', 'f15b'],
+      ['f16a', 'f16b', 'k59'],
+      ['f17a', 'f17b']
+    ]
+  };
+
   const V = s => s.split(' | ').map(p => p.split(' = '));
   const vocab = {
     m1a: V('team = time, equipe | suppliers = fornecedores | deliveries = entregas | usually = normalmente | office = escritório'),
@@ -1144,13 +1173,18 @@ window.CONTENT = (function () {
       { lv: 'b', en: 'Could you send me the report?', opts: ['Você poderia me mandar o relatório?', 'Você já leu o relatório?', 'O relatório está pronto?'] },
       { lv: 'b', en: 'The meeting starts at ten.', opts: ['A reunião começa às dez.', 'A reunião terminou às dez.', 'São dez reuniões hoje.'] },
       { lv: 'b', en: 'We have shipped most of the orders.', opts: ['Já enviamos a maior parte dos pedidos.', 'Vamos enviar os pedidos amanhã.', 'Os pedidos ainda não chegaram.'] },
+      { lv: 'b', en: 'There is a problem with the invoice.', opts: ['Há um problema com a fatura.', 'A fatura não tem nenhum problema.', 'O problema é que não há fatura.'] },
+      { lv: 'b', en: "Whose laptop is this? It's Rita's.", opts: ['De quem é este notebook? É da Rita.', 'Este notebook é seu? Não, não é da Rita.', 'A Rita está usando este notebook agora.'] },
       { lv: 'b', en: 'If you approve it today, I can book it now.', opts: ['Se você aprovar hoje, consigo reservar agora.', 'Você aprovou ontem e eu reservei.', 'Preciso aprovar antes de reservar.'] },
+      { lv: 'i', en: "We don't have much stock left, only a few boxes.", opts: ['Não temos muito estoque, só algumas caixas.', 'Temos muito estoque, mais de cem caixas.', 'Não sobrou nenhuma caixa no estoque.'] },
       { lv: 'i', en: 'We have been testing the new system for two weeks.', opts: ['Estamos testando o sistema novo há duas semanas.', 'Vamos testar o sistema novo daqui a duas semanas.', 'Testamos o sistema novo duas vezes.'] },
       { lv: 'i', en: 'The invoice will be sent by the finance team.', opts: ['A fatura vai ser enviada pelo time de finanças.', 'O time de finanças vai receber a fatura.', 'A fatura foi enviada para o time de finanças.'] },
       { lv: 'i', en: 'He said that the parts would arrive on Thursday.', opts: ['Ele disse que as peças chegariam na quinta.', 'Ele perguntou se as peças chegam na quinta.', 'As peças chegaram na quinta, como ele disse.'] },
+      { lv: 'a', en: 'When the parts arrived, the truck had already left.', opts: ['Quando as peças chegaram, o caminhão já tinha saído.', 'O caminhão saiu assim que as peças chegaram.', 'As peças vão chegar antes de o caminhão sair.'] },
       { lv: 'a', en: 'If we had answered faster, we would have kept the client.', opts: ['Se tivéssemos respondido mais rápido, teríamos mantido o cliente.', 'Se respondermos mais rápido, vamos manter o cliente.', 'Respondemos rápido e mantivemos o cliente.'] },
       { lv: 'a', en: 'They must have been very busy with the closing.', opts: ['Eles devem ter estado muito ocupados com o fechamento.', 'Eles precisam ficar ocupados com o fechamento.', 'Eles vão estar muito ocupados com o fechamento.'] },
-      { lv: 'a', en: 'Not only did we cut costs, but we also improved delivery times.', opts: ['Não só cortamos custos, como também melhoramos os prazos de entrega.', 'Cortamos os custos, mas os prazos de entrega pioraram.', 'Não cortamos custos, só melhoramos os prazos de entrega.'] }
+      { lv: 'a', en: 'Not only did we cut costs, but we also improved delivery times.', opts: ['Não só cortamos custos, como também melhoramos os prazos de entrega.', 'Cortamos os custos, mas os prazos de entrega pioraram.', 'Não cortamos custos, só melhoramos os prazos de entrega.'] },
+      { lv: 'f', en: "Although they're more expensive, I'd choose them, unless we find a cheaper option.", opts: ['Embora sejam mais caros, eu os escolheria, a não ser que achemos uma opção mais barata.', 'Como são mais baratos, eu os escolheria sem pensar duas vezes.', 'Eles são caros demais, então vamos procurar outra opção.'] }
     ],
     speak: [
       { lv: 'b', en: 'Nice to meet you.', pt: 'Prazer em conhecer você.' },
@@ -1227,5 +1261,5 @@ window.CONTENT = (function () {
     fewer: 'menos', catalog: 'catálogo', levels: 'níveis'
   };
 
-  return { modules, tracks, situations, areas, lessons, rules, levelTest, areaPacks, dict };
+  return { modules, tracks, trackOrder, situations, areas, lessons, rules, levelTest, areaPacks, dict };
 })();
