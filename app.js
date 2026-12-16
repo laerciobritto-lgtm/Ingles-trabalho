@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.4.9';
+const VERSION = '0.5.0';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -649,7 +649,7 @@ function renderGrammar() {
       const rs = C.rules.filter(r => r.module === m.id && (!q || r.title.toLowerCase().includes(q) || (r.short || '').toLowerCase().includes(q)));
       if (!rs.length) return;
       n += rs.length;
-      th += '<div class="mod">' + m.id + '. ' + esc(m.name) + '</div><div class="stack">' + rs.map(r => {
+      th += '<div class="mod">' + (m.gramOnly ? '' : m.id + '. ') + esc(m.name) + '</div><div class="stack">' + rs.map(r => {
         const s = RS[ruleStatus(r.id)], g = st.grammar[r.id], tot = g ? g.right + g.wrong : 0;
         const info = !tot ? 'Ainda não praticada' : g.wrong ? tot + (tot === 1 ? ' exercício · ' : ' exercícios · ') + g.wrong + (g.wrong === 1 ? ' erro' : ' erros') : tot + (tot === 1 ? ' exercício, sem erros' : ' exercícios, sem erros');
         return '<button class="rule" data-a="rule" data-id="' + r.id + '"><span class="rt"><span>' + esc(r.title) + '</span><span class="rm"><span class="badge ' + s[1] + '">' + s[0] + '</span><span>' + info + '</span></span></span>' + ICON.next.replace('<svg', '<svg width="22" height="22"') + '</button>';
