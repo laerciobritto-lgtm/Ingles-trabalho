@@ -1,5 +1,5 @@
 /* Conteúdo fixo, sem IA: 4 trilhas (Básico, Intermediário, Avançado, Fluência e conversação),
-   17 módulos de trabalho e 4 de gramática de apoio (sem diálogo), 34 diálogos e 59 regras. A Revisão geral reaproveita as lições já feitas.
+   17 módulos de trabalho e 4 de temas de gramática por nível, 59 diálogos e 59 regras. A Revisão geral reaproveita as lições já feitas.
    Cada diálogo: falas (s = quem fala), frases para repetir (repeat) e para ida e volta (round),
    regra de gramática da sessão (g) e a fala onde ela aparece (gLine, gMark). */
 window.CONTENT = (function () {
@@ -21,10 +21,10 @@ window.CONTENT = (function () {
     { id: 15, track: 'flu', name: 'Conversas do dia a dia', desc: 'Reagir, mostrar interesse e contar histórias', sit: 'informal' },
     { id: 16, track: 'flu', name: 'Opinião e debate', desc: 'Dar opinião, concordar e discordar com tato', sit: 'reunioes' },
     { id: 17, track: 'flu', name: 'Pensar em voz alta', desc: 'Ganhar tempo, reformular e confirmar', sit: 'ligacoes' },
-    { id: 18, name: 'Gramática do básico', desc: 'To be, pronomes, artigos, plural, perguntas e preposições', sit: '', gramOnly: true },
-    { id: 19, track: 'inter', name: 'Gramática do intermediário', desc: 'Can e may, quantidades, advérbios e pronomes', sit: '', gramOnly: true },
-    { id: 20, track: 'avanc', name: 'Gramática do avançado', desc: '-ing ou to, preposições fixas e past perfect', sit: '', gramOnly: true },
-    { id: 21, track: 'flu', name: 'Gramática da conversação', desc: 'Also e neither, conectores e falsos cognatos', sit: '', gramOnly: true }
+    { id: 18, name: 'Temas do básico', desc: 'To be, pronomes, artigos, plural, perguntas e preposições', sit: '', gramOnly: true },
+    { id: 19, track: 'inter', name: 'Temas do intermediário', desc: 'Can e may, quantidades, advérbios e pronomes', sit: '', gramOnly: true },
+    { id: 20, track: 'avanc', name: 'Temas do avançado', desc: '-ing ou to, preposições fixas e past perfect', sit: '', gramOnly: true },
+    { id: 21, track: 'flu', name: 'Temas da conversação', desc: 'Also e neither, conectores e falsos cognatos', sit: '', gramOnly: true }
   ];
   modules.forEach(m => { if (!m.track) m.track = 'base'; });
 
@@ -410,7 +410,237 @@ window.CONTENT = (function () {
         L('A', "That's right. Only the stock levels change.", 'Isso mesmo. Só os níveis de estoque mudam.'),
         L('B', "OK. I'll prepare a list of products with low sales.", 'Certo. Vou preparar uma lista dos produtos com poucas vendas.'),
         L('A', 'Perfect, thanks.', 'Perfeito, obrigado.')
-      ], repeat: [1, 2, 4, 5, 6], round: [1, 2, 4, 5] }
+      ], repeat: [1, 2, 4, 5, 6], round: [1, 2, 4, 5] },
+
+    /* ---------- Lições das regras de apoio (módulos 18 a 21), uma por regra ---------- */
+    { id: 'k35', module: 18, title: 'Primeiro dia na empresa', g: 'g35', gLine: 1, gMark: 'I am the new',
+      lines: [
+        L('A', 'Good morning! Are you the new analyst?', 'Bom dia! Você é o novo analista?'),
+        L('B', 'Yes, I am the new logistics analyst. My name is Carlos.', 'Sim, sou o novo analista de logística. Meu nome é Carlos.'),
+        L('A', 'Welcome, Carlos. I am Julia. I am in the planning team.', 'Bem-vindo, Carlos. Eu sou a Julia. Estou no time de planejamento.'),
+        L('B', 'Nice to meet you. Is the planning team on this floor?', 'Prazer. O time de planejamento fica neste andar?'),
+        L('A', 'No, we are on the second floor. The coffee machine is there too.', 'Não, estamos no segundo andar. A máquina de café também fica lá.'),
+        L('B', 'Great. I am sure it is a popular place!', 'Ótimo. Aposto que é um lugar concorrido!')
+      ], repeat: [0, 1, 2, 3, 5], round: [0, 1, 3, 4] },
+    { id: 'k36', module: 18, title: 'Quem fala com o fornecedor', g: 'g36', gLine: 3, gMark: 'call him',
+      lines: [
+        L('A', 'Did the supplier answer us?', 'O fornecedor nos respondeu?'),
+        L('B', 'Not yet. I sent them an email this morning.', 'Ainda não. Mandei um e-mail para eles hoje de manhã.'),
+        L('A', 'Do you have the name of their contact?', 'Você tem o nome do contato deles?'),
+        L('B', "Yes, it's Mark. I can call him after lunch.", 'Sim, é o Mark. Posso ligar para ele depois do almoço.'),
+        L('A', 'Good. Please tell him we need the parts by Friday.', 'Ótimo. Por favor, diga a ele que precisamos das peças até sexta.'),
+        L('B', 'Sure. I will let you know what he says.', 'Claro. Eu aviso você do que ele disser.')
+      ], repeat: [0, 1, 3, 4, 5], round: [0, 1, 3, 4] },
+    { id: 'k37', module: 18, title: 'De quem é esta mesa', g: 'g37', gLine: 1, gMark: 'My desk',
+      lines: [
+        L('A', 'Excuse me, is this your desk?', 'Com licença, esta mesa é sua?'),
+        L('B', "No, this one isn't mine. My desk is by the window.", 'Não, esta não é minha. A minha mesa fica perto da janela.'),
+        L('A', 'Then whose desk is it?', 'Então de quem é esta mesa?'),
+        L('B', "It's Rita's. Her team sits here on Mondays.", 'É da Rita. O time dela senta aqui às segundas.'),
+        L('A', 'And where do our new colleagues sit?', 'E onde os nossos colegas novos sentam?'),
+        L('B', 'Their desks are next to ours, near the printer.', 'As mesas deles ficam ao lado das nossas, perto da impressora.')
+      ], repeat: [0, 1, 2, 3, 5], round: [0, 1, 4, 5] },
+    { id: 'k38', module: 18, title: 'Esperando a aprovação do diretor', g: 'g38', gLine: 1, gMark: "director's approval",
+      lines: [
+        L('A', 'Can we start the project next week?', 'Podemos começar o projeto na semana que vem?'),
+        L('B', "Not yet. We still need the director's approval.", 'Ainda não. Ainda precisamos da aprovação do diretor.'),
+        L('A', 'Is it on the agenda of the next meeting?', 'Está na pauta da próxima reunião?'),
+        L('B', "Yes. The meeting is in my manager's office on Tuesday.", 'Sim. A reunião é na sala do meu gerente na terça.'),
+        L('A', "OK. And is the clients' feedback ready?", 'Certo. E o retorno dos clientes está pronto?'),
+        L('B', 'Almost. I will send it to you at the end of the day.', 'Quase. Mando para você no fim do dia.')
+      ], repeat: [0, 1, 3, 4, 5], round: [0, 1, 2, 5] },
+    { id: 'k39', module: 18, title: 'Reservar uma sala para o cliente', g: 'g39', gLine: 0, gMark: 'a new client',
+      lines: [
+        L('A', 'I have a meeting with a new client at two.', 'Tenho uma reunião com um cliente novo às duas.'),
+        L('B', 'Do you need a room?', 'Você precisa de uma sala?'),
+        L('A', 'Yes. Is the big room free?', 'Sim. A sala grande está livre?'),
+        L('B', 'The big room is busy. You can use the room on the third floor.', 'A sala grande está ocupada. Você pode usar a sala do terceiro andar.'),
+        L('A', 'Perfect. Can you send an invitation to the client?', 'Perfeito. Você pode mandar um convite para o cliente?'),
+        L('B', "Sure. I'll send it in an hour.", 'Claro. Mando daqui a uma hora.')
+      ], repeat: [0, 1, 2, 4, 5], round: [0, 1, 3, 4] },
+    { id: 'k40', module: 18, title: 'Conferir o que chegou', g: 'g40', gLine: 1, gMark: 'Twenty boxes',
+      lines: [
+        L('A', 'How many boxes arrived today?', 'Quantas caixas chegaram hoje?'),
+        L('B', 'Twenty boxes and three pallets.', 'Vinte caixas e três paletes.'),
+        L('A', 'Did the companies send the invoices?', 'As empresas mandaram as faturas?'),
+        L('B', 'Two companies did. We are still waiting for the third one.', 'Duas mandaram. Ainda estamos esperando a terceira.'),
+        L('A', "OK. Let's tell the people in the warehouse.", 'Certo. Vamos avisar as pessoas do armazém.'),
+        L('B', "I'll send them all the information now.", 'Vou mandar todas as informações para eles agora.')
+      ], repeat: [0, 1, 2, 3, 5], round: [0, 1, 2, 4] },
+    { id: 'k41', module: 18, title: 'Avisar que há um problema', g: 'g41', gLine: 1, gMark: 'There is a problem',
+      lines: [
+        L('A', 'Is everything OK with the shipment?', 'Está tudo certo com o embarque?'),
+        L('B', 'There is a problem with the customs documents.', 'Há um problema com os documentos da alfândega.'),
+        L('A', 'Are there any other issues?', 'Há mais algum problema?'),
+        L('B', "No, there aren't. It is just one document.", 'Não, não há. É só um documento.'),
+        L('A', 'It is important to fix it today.', 'É importante corrigir isso hoje.'),
+        L('B', 'I agree. There is time if we start now.', 'Concordo. Dá tempo se começarmos agora.')
+      ], repeat: [0, 1, 2, 4, 5], round: [0, 1, 3, 4] },
+    { id: 'k42', module: 18, title: 'O que você está fazendo agora', g: 'g42', gLine: 1, gMark: 'am working on',
+      lines: [
+        L('A', 'Hi, are you busy?', 'Oi, você está ocupado?'),
+        L('B', 'A little. I am working on the monthly report.', 'Um pouco. Estou trabalhando no relatório mensal.'),
+        L('A', 'Is the team joining the training today?', 'O time vai participar do treinamento hoje?'),
+        L('B', 'Yes, they are getting ready now.', 'Sim, eles estão se preparando agora.'),
+        L('A', 'And what is happening with the new system?', 'E o que está acontecendo com o sistema novo?'),
+        L('B', 'We are testing it this week.', 'Estamos testando esta semana.')
+      ], repeat: [0, 1, 3, 4, 5], round: [1, 2, 3, 5] },
+    { id: 'k43', module: 18, title: 'Você recebeu a fatura?', g: 'g43', gLine: 0, gMark: 'Did you receive',
+      lines: [
+        L('A', 'Did you receive the invoice from the supplier?', 'Você recebeu a fatura do fornecedor?'),
+        L('B', "No, I didn't. Does it usually come by email?", 'Não, não recebi. Ela normalmente vem por e-mail?'),
+        L('A', "Yes, it does. They don't send paper invoices anymore.", 'Sim, vem. Eles não mandam mais fatura em papel.'),
+        L('B', 'Do you have their phone number?', 'Você tem o telefone deles?'),
+        L('A', "I do. I'll call them now.", 'Tenho. Vou ligar para eles agora.'),
+        L('B', "Thanks. We don't want to pay late.", 'Obrigado. Não queremos pagar atrasado.')
+      ], repeat: [0, 1, 2, 3, 5], round: [0, 1, 2, 5] },
+    { id: 'k44', module: 18, title: 'Perguntas sobre a entrega', g: 'g44', gLine: 2, gMark: 'How long',
+      lines: [
+        L('A', 'When does the truck leave?', 'Quando o caminhão sai?'),
+        L('B', 'At four. Which address should we use?', 'Às quatro. Qual endereço devemos usar?'),
+        L('A', 'The new warehouse. How long does the trip take?', 'O do armazém novo. Quanto tempo leva a viagem?'),
+        L('B', 'About two hours. How many pallets are we sending?', 'Cerca de duas horas. Quantos paletes estamos mandando?'),
+        L('A', 'Twelve. Who will sign for the delivery?', 'Doze. Quem vai assinar o recebimento?'),
+        L('B', 'The warehouse manager, Paulo.', 'O gerente do armazém, o Paulo.')
+      ], repeat: [0, 1, 2, 3, 4], round: [0, 2, 3, 4] },
+    { id: 'k45', module: 18, title: 'Marcar a visita à fábrica', g: 'g45', gLine: 1, gMark: 'on Tuesday at ten',
+      lines: [
+        L('A', 'When can you visit our plant?', 'Quando você pode visitar a nossa fábrica?'),
+        L('B', 'I can come on Tuesday at ten.', 'Posso ir na terça às dez.'),
+        L('A', 'Great. We are in the industrial area, near the airport.', 'Ótimo. Ficamos no distrito industrial, perto do aeroporto.'),
+        L('B', 'Should I meet you at the reception?', 'Encontro você na recepção?'),
+        L('A', 'Yes. My office is on the second floor.', 'Sim. Minha sala fica no segundo andar.'),
+        L('B', 'Perfect. See you on Tuesday morning, then.', 'Perfeito. Até terça de manhã, então.')
+      ], repeat: [0, 1, 3, 4, 5], round: [0, 1, 2, 4] },
+    { id: 'k46', module: 18, title: 'Instruções para os visitantes', g: 'g46', gLine: 1, gMark: 'Please wear',
+      lines: [
+        L('A', 'What do the visitors need to know?', 'O que os visitantes precisam saber?'),
+        L('B', 'Please wear safety shoes in the factory.', 'Por favor, usem sapatos de segurança na fábrica.'),
+        L('A', 'Can they take pictures?', 'Eles podem tirar fotos?'),
+        L('B', "No. Don't take pictures in the production area.", 'Não. Não tirem fotos na área de produção.'),
+        L('A', 'OK. We plan to start the tour at nine.', 'Certo. Planejamos começar a visita às nove.'),
+        L('B', 'Good. Remember to bring their badges.', 'Ótimo. Lembre de trazer os crachás deles.')
+      ], repeat: [0, 1, 3, 4, 5], round: [1, 2, 3, 4] },
+
+    { id: 'k47', module: 19, title: 'Pedir licença e ajuda com o acesso', g: 'g47', gLine: 0, gMark: 'May I',
+      lines: [
+        L('A', 'May I come in? I need a minute.', 'Posso entrar? Preciso de um minuto.'),
+        L('B', 'Of course. How can I help?', 'Claro. Como posso ajudar?'),
+        L('A', "I couldn't open the sales file this morning.", 'Não consegui abrir o arquivo de vendas hoje de manhã.'),
+        L('B', 'I can give you access now. Can you see it?', 'Posso dar acesso agora. Você consegue ver?'),
+        L('A', 'Yes, I can. Thank you!', 'Sim, consigo. Obrigado!'),
+        L('B', 'No problem. You may need to restart the system later.', 'Sem problema. Talvez você precise reiniciar o sistema depois.')
+      ], repeat: [0, 1, 2, 3, 4], round: [0, 2, 3, 5] },
+    { id: 'k48', module: 19, title: 'Quanto estoque ainda temos', g: 'g48', gLine: 0, gMark: 'How much',
+      lines: [
+        L('A', 'How much stock do we have left?', 'Quanto estoque ainda temos?'),
+        L('B', 'Not much. Only a few boxes of the blue model.', 'Não muito. Só algumas caixas do modelo azul.'),
+        L('A', 'How many orders came in this week?', 'Quantos pedidos entraram esta semana?'),
+        L('B', 'Many! We received more than two hundred.', 'Muitos! Recebemos mais de duzentos.'),
+        L('A', 'We have little time to restock, then.', 'Então temos pouco tempo para repor o estoque.'),
+        L('B', "I'll call the supplier and ask for a faster delivery.", 'Vou ligar para o fornecedor e pedir uma entrega mais rápida.')
+      ], repeat: [0, 1, 2, 3, 4], round: [0, 1, 2, 4] },
+    { id: 'k49', module: 19, title: 'Alguma pergunta sobre o orçamento?', g: 'g49', gLine: 0, gMark: 'any questions',
+      lines: [
+        L('A', 'Does anyone have any questions?', 'Alguém tem alguma pergunta?'),
+        L('B', 'I have some. Is there anything new about the budget?', 'Eu tenho algumas. Há alguma novidade sobre o orçamento?'),
+        L('A', 'Nothing yet. Someone from finance will call me today.', 'Nada ainda. Alguém de finanças vai me ligar hoje.'),
+        L('B', 'Can we do anything to help?', 'Podemos fazer alguma coisa para ajudar?'),
+        L('A', 'Not now. If there is any news, I will tell you.', 'Agora não. Se houver alguma notícia, eu conto para vocês.'),
+        L('B', 'Great. No more questions from me.', 'Ótimo. Sem mais perguntas da minha parte.')
+      ], repeat: [0, 1, 2, 3, 4], round: [0, 1, 2, 4] },
+    { id: 'k50', module: 19, title: 'Apresentar a engenheira nova', g: 'g50', gLine: 1, gMark: 'our new engineer',
+      lines: [
+        L('A', 'Who is the person in the blue jacket?', 'Quem é a pessoa de jaqueta azul?'),
+        L('B', "That's Fernanda, our new engineer.", 'É a Fernanda, a nossa engenheira nova.'),
+        L('A', "And who is the chairperson of today's meeting?", 'E quem preside a reunião de hoje?'),
+        L('B', 'Our director. She runs the meetings every month.', 'A nossa diretora. Ela conduz as reuniões todo mês.'),
+        L('A', 'If a new salesperson joins, who trains them?', 'Se entrar um vendedor novo, quem treina essa pessoa?'),
+        L('B', 'Fernanda does. She trains everyone in the team.', 'A Fernanda. Ela treina todo mundo no time.')
+      ], repeat: [0, 1, 3, 4, 5], round: [0, 1, 3, 4] },
+    { id: 'k51', module: 19, title: 'Se apresentar ao time de qualidade', g: 'g51', gLine: 0, gMark: 'introduce myself',
+      lines: [
+        L('A', "Let me introduce myself. I'm Bruno, from quality.", 'Deixe eu me apresentar. Sou o Bruno, da qualidade.'),
+        L('B', 'Nice to meet you. Please, help yourself to coffee.', 'Prazer. Fique à vontade para pegar café.'),
+        L('A', 'Thanks. Do the quality and production teams work together?', 'Obrigado. Os times de qualidade e produção trabalham juntos?'),
+        L('B', 'Yes, we help each other every day.', 'Sim, nos ajudamos todos os dias.'),
+        L('A', 'Did you set up this dashboard yourself?', 'Você mesmo montou este painel?'),
+        L('B', 'I did it myself, but the team tested it.', 'Eu mesmo fiz, mas o time testou.')
+      ], repeat: [0, 1, 3, 4, 5], round: [0, 1, 3, 5] },
+    { id: 'k53', module: 19, title: 'A contagem de toda segunda', g: 'g53', gLine: 0, gMark: 'every Monday',
+      lines: [
+        L('A', 'We count the stock every Monday.', 'Contamos o estoque toda segunda.'),
+        L('B', 'Do all the teams join the count?', 'Todos os times participam da contagem?'),
+        L('A', 'Yes. Each team checks one area.', 'Sim. Cada time confere uma área.'),
+        L('B', 'And who checks all the results?', 'E quem confere todos os resultados?'),
+        L('A', 'I do. Every result goes to the report.', 'Eu. Todo resultado vai para o relatório.'),
+        L('B', 'Good. All the numbers must match.', 'Ótimo. Todos os números têm que bater.')
+      ], repeat: [0, 1, 2, 4, 5], round: [0, 2, 3, 5] },
+    { id: 'k54', module: 19, title: 'A rotina do time', g: 'g54', gLine: 1, gMark: 'usually',
+      lines: [
+        L('A', 'When do you send the weekly report?', 'Quando vocês mandam o relatório semanal?'),
+        L('B', 'We usually send it on Monday morning.', 'Normalmente mandamos na segunda de manhã.'),
+        L('A', 'Is the team always on time?', 'O time é sempre pontual?'),
+        L('B', 'Almost always. We are rarely late.', 'Quase sempre. Raramente atrasamos.'),
+        L('A', 'You explain the numbers very clearly.', 'Você explica os números com muita clareza.'),
+        L('B', 'Thanks. I always check them carefully.', 'Obrigado. Eu sempre confiro com cuidado.')
+      ], repeat: [0, 1, 2, 3, 5], round: [0, 1, 3, 4] },
+
+    { id: 'k55', module: 20, title: 'Sugerir trocar a transportadora', g: 'g55', gLine: 1, gMark: 'suggest changing',
+      lines: [
+        L('A', 'The deliveries are late again. What should we do?', 'As entregas estão atrasadas de novo. O que devemos fazer?'),
+        L('B', 'I suggest changing the carrier.', 'Sugiro trocar a transportadora.'),
+        L('A', 'Are you interested in talking to the new one?', 'Você tem interesse em conversar com a nova?'),
+        L('B', "Yes. I'd like to meet them next week.", 'Sim. Gostaria de conhecê-los na semana que vem.'),
+        L('A', 'Good. Avoiding delays is our priority.', 'Ótimo. Evitar atrasos é a nossa prioridade.'),
+        L('B', 'I look forward to seeing better results.', 'Espero ver resultados melhores.')
+      ], repeat: [0, 1, 3, 4, 5], round: [1, 2, 4, 5] },
+    { id: 'k56', module: 20, title: 'Depende do fornecedor', g: 'g56', gLine: 1, gMark: 'depends on',
+      lines: [
+        L('A', 'Can we promise the delivery for Friday?', 'Podemos prometer a entrega para sexta?'),
+        L('B', 'It depends on the supplier.', 'Depende do fornecedor.'),
+        L('A', 'Who is responsible for the follow-up?', 'Quem é responsável pelo acompanhamento?'),
+        L('B', 'Lucas is. He is good at negotiating dates.', 'O Lucas. Ele é bom em negociar datas.'),
+        L('A', 'OK. We are waiting for his answer, then.', 'Certo. Então estamos esperando a resposta dele.'),
+        L('B', "I agree with you. Let's not promise anything yet.", 'Concordo com você. Não vamos prometer nada ainda.')
+      ], repeat: [0, 1, 2, 3, 5], round: [1, 2, 3, 4] },
+    { id: 'k58', module: 20, title: 'Explicar por que o pedido não saiu', g: 'g58', gLine: 1, gMark: 'had already left',
+      lines: [
+        L('A', "Why didn't the order go out yesterday?", 'Por que o pedido não saiu ontem?'),
+        L('B', 'When the parts arrived, the truck had already left.', 'Quando as peças chegaram, o caminhão já tinha saído.'),
+        L('A', 'Had you told the carrier about the delay?', 'Você tinha avisado a transportadora do atraso?'),
+        L('B', 'Yes, but they had planned the route before my call.', 'Sim, mas eles tinham planejado a rota antes da minha ligação.'),
+        L('A', "I see. Next time, let's call them earlier.", 'Entendi. Da próxima vez, vamos ligar para eles mais cedo.'),
+        L('B', 'Agreed. I had never seen a delay like this.', 'Combinado. Eu nunca tinha visto um atraso assim.')
+      ], repeat: [0, 1, 2, 4, 5], round: [0, 1, 3, 5] },
+
+    { id: 'k52', module: 21, title: 'Concordar sobre o escritório novo', g: 'g52', gLine: 1, gMark: 'Me too',
+      lines: [
+        L('A', 'I really like the new office.', 'Eu gosto muito do escritório novo.'),
+        L('B', 'Me too. The light is much better.', 'Eu também. A luz é muito melhor.'),
+        L('A', "I don't like the noise from the street, though.", 'Mas eu não gosto do barulho da rua.'),
+        L('B', "I don't either. Neither does my team.", 'Eu também não. Nem o meu time.'),
+        L('A', 'Both meeting rooms are great, at least.', 'Pelo menos as duas salas de reunião são ótimas.'),
+        L('B', 'Yes, and they also have good screens.', 'Sim, e elas também têm boas telas.')
+      ], repeat: [0, 1, 2, 3, 4], round: [1, 2, 3, 5] },
+    { id: 'k57', module: 21, title: 'Defender uma escolha', g: 'g57', gLine: 0, gMark: 'Although',
+      lines: [
+        L('A', 'Although the new supplier is more expensive, I think we should choose them.', 'Embora o fornecedor novo seja mais caro, acho que devemos escolhê-lo.'),
+        L('B', 'Why? We need to cut costs.', 'Por quê? Precisamos cortar custos.'),
+        L('A', 'Because they deliver on time, so we lose fewer sales.', 'Porque eles entregam no prazo, então perdemos menos vendas.'),
+        L('B', 'However, the budget is tight this year.', 'Porém, o orçamento está apertado este ano.'),
+        L('A', 'I understand. Unless we find a cheaper option, my vote is for them.', 'Entendo. A não ser que encontremos uma opção mais barata, meu voto é neles.'),
+        L('B', "Fair enough. Let's compare the numbers first.", 'Justo. Vamos comparar os números primeiro.')
+      ], repeat: [0, 2, 3, 4, 5], round: [0, 2, 3, 4] },
+    { id: 'k59', module: 21, title: 'Contar o que mudou no trabalho', g: 'g59', gLine: 0, gMark: 'Actually',
+      lines: [
+        L('A', "Actually, I don't work in sales anymore.", 'Na verdade, eu não trabalho mais em vendas.'),
+        L('B', 'Really? What do you do currently?', 'Sério? O que você faz atualmente?'),
+        L('A', "I'm in logistics now. I attended a long training last month.", 'Agora estou em logística. Participei de um treinamento longo no mês passado.'),
+        L('B', 'Do you intend to stay in that area?', 'Você pretende ficar nessa área?'),
+        L('A', "Yes. We also had to push back a big project, so I'm busy.", 'Sim. Também tivemos que adiar um projeto grande, então estou ocupado.'),
+        L('B', 'I can imagine. Good luck with it!', 'Imagino. Boa sorte!')
+      ], repeat: [0, 1, 2, 3, 5], round: [0, 1, 2, 3] }
   ];
 
   /* Vocabulário de cada lição: 5 palavras-chave do diálogo com a tradução no sentido usado. */
@@ -449,7 +679,32 @@ window.CONTENT = (function () {
     f16a: V('opinion = opinião | farther = mais longe | commute = trajeto | personally = pessoalmente | schedule = horário'),
     f16b: V('trade fair = feira | point = ponto | expensive = cara | partner = parceiro | instead = em vez de'),
     f17a: V('question = pergunta | depends = depende | units = unidades | thousand = mil | get back = dar um retorno'),
-    f17b: V('reduce = reduzir | stock = estoque | sales = vendas | catalog = catálogo | levels = níveis')
+    f17b: V('reduce = reduzir | stock = estoque | sales = vendas | catalog = catálogo | levels = níveis'),
+    k35: V('analyst = analista | floor = andar | welcome = bem-vindo | planning = planejamento | coffee machine = máquina de café'),
+    k36: V('supplier = fornecedor | answer = responder | contact = contato | parts = peças | lunch = almoço'),
+    k37: V('desk = mesa | window = janela | whose = de quem | colleagues = colegas | printer = impressora'),
+    k38: V('approval = aprovação | director = diretor | agenda = pauta | office = sala | feedback = retorno'),
+    k39: V('client = cliente | room = sala | free = livre | busy = ocupada | invitation = convite'),
+    k40: V('boxes = caixas | pallets = paletes | invoices = faturas | warehouse = armazém | arrived = chegaram'),
+    k41: V('shipment = embarque | customs = alfândega | documents = documentos | issues = problemas | fix = corrigir'),
+    k42: V('busy = ocupado | monthly = mensal | training = treinamento | getting ready = se preparando | testing = testando'),
+    k43: V('receive = receber | invoice = fatura | usually = normalmente | anymore = mais (não mais) | late = atrasado'),
+    k44: V('truck = caminhão | leave = sair | trip = viagem | sign = assinar | delivery = entrega'),
+    k45: V('visit = visitar | plant = fábrica | industrial area = distrito industrial | reception = recepção | morning = manhã'),
+    k46: V('visitors = visitantes | wear = usar (roupa) | safety shoes = sapatos de segurança | take pictures = tirar fotos | badges = crachás'),
+    k47: V('come in = entrar | access = acesso | file = arquivo | restart = reiniciar | system = sistema'),
+    k48: V('stock = estoque | left = restante | orders = pedidos | restock = repor estoque | faster = mais rápida'),
+    k49: V('anyone = alguém | questions = perguntas | budget = orçamento | news = notícia | finance = finanças'),
+    k50: V('engineer = engenheira | jacket = jaqueta | chairperson = quem preside | salesperson = vendedor | train = treinar'),
+    k51: V('introduce = apresentar | quality = qualidade | help yourself = fique à vontade | each other = um ao outro | dashboard = painel'),
+    k53: V('count = contar | every = todo | each = cada | area = área | match = bater (números)'),
+    k54: V('weekly = semanal | usually = normalmente | on time = pontual | rarely = raramente | carefully = com cuidado'),
+    k55: V('carrier = transportadora | suggest = sugerir | interested = interessado | avoid = evitar | look forward to = aguardar com expectativa'),
+    k56: V('promise = prometer | depend on = depender de | responsible for = responsável por | good at = bom em | agree with = concordar com'),
+    k58: V('order = pedido | yesterday = ontem | already = já | route = rota | earlier = mais cedo'),
+    k52: V('light = luz | noise = barulho | street = rua | both = ambos | screens = telas'),
+    k57: V('although = embora | expensive = caro | cut costs = cortar custos | however = porém | unless = a não ser que'),
+    k59: V('actually = na verdade | currently = atualmente | attend = participar | intend = pretender | push back = adiar')
   };
   lessons.forEach(l => { l.vocab = vocab[l.id] || []; });
 
