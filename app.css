@@ -269,3 +269,6 @@ details summary{list-style-position:inside}
 .trmsg.eu{background:var(--blue-soft)}
 .trmsg .tx{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 .trmsg b{font-size:18px;overflow-wrap:anywhere}
+/* selo Atual/Indicada nos cartões de trilha: não encolhe no celular */
+.rule>.badge{flex:none}
+.rule>span:first-child{min-width:0}

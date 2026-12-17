@@ -736,6 +736,16 @@ window.CONTENT = (function () {
     k59: V('actually = na verdade | currently = atualmente | attend = participar | intend = pretender | push back = adiar')
   };
   lessons.forEach(l => { l.vocab = vocab[l.id] || []; });
+  /* Voz de quem fala: f (feminina) ou m (masculina), de acordo com o nome no diálogo.
+     Nas lições sem nome, as duas pessoas ganham vozes diferentes, alternando de lição para lição. */
+  const voices = {
+    m1a: { A: 'm', B: 'f' },   // Daniel e Ana
+    m5a: { A: 'f', B: 'm' },   // B é o Mark
+    m5b: { A: 'm', B: 'f' },   // B é a Sarah
+    k35: { A: 'f', B: 'm' },   // Julia e Carlos
+    k51: { A: 'm', B: 'f' }    // A é o Bruno
+  };
+  lessons.forEach((l, i) => { l.voices = voices[l.id] || (i % 2 ? { A: 'm', B: 'f' } : { A: 'f', B: 'm' }); });
 
   const E = (en, pt) => ({ en, pt });
   const O = (pt, words, end) => ({ pt, words, end: end || '.' });

@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.5.2';
+const VERSION = '0.5.3';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -160,7 +160,27 @@ function voicesFor() {
   const acc = (st ? st.profile.accent : 'en-US').toLowerCase();
   const en = TTS.voices.filter(v => /^en[-_]/i.test(v.lang));
   const same = en.filter(v => v.lang.replace('_', '-').toLowerCase() === acc);
-  return same.length ? same : en;
+  /* vozes mais naturais primeiro: as neurais (Natural, Online, Premium, Enhanced, de rede no Android),
+     depois as do Google, depois as do próprio sistema */
+  const q = v => { const n = v.name + ' ' + (v.voiceURI || ''); return /natural|neural|online|premium|enhanced|wavenet|studio|-network/i.test(n) ? 2 : /google/i.test(n) ? 1 : 0; };
+  return (same.length ? same : en).slice().sort((a, b) => q(b) - q(a));
+}
+/* Gênero de uma voz do aparelho, pelo nome dela. Os navegadores não informam o gênero, então
+   o app reconhece os nomes mais comuns (Windows, Mac, iPhone, Chrome e as vozes do Google no Android).
+   Devolve 'f', 'm' ou '' quando não sabe. */
+const VOICE_F = /female|woman|zira|aria|jenny|samantha|karen|moira|tessa|fiona|victoria|allison|\bava\b|susan|serena|\bkate\b|hazel|libby|sonia|natasha|catherine|nicky|joanna|salli|kendra|kimberly|\bivy\b|\bemma\b|\bamy\b|michelle|clara|heera|veena|ana\b|-x-(sfg|iob|iog|tpc|tpf|gba|gbc|gbg|afa|aua|auc)/i;
+const VOICE_M = /\bmale\b|david|\bmark\b|\bguy\b|\balex\b|daniel|\bfred\b|aaron|arthur|oliver|george|ryan|thomas|\btom\b|james|brian|matthew|joey|justin|russell|\beric\b|christopher|roger|steffan|andrew|william|rishi|gordon|liam|-x-(iol|iom|tpd|gbd|rjs|aub|aud)/i;
+function voiceSex(v) { const n = (v.name || '') + ' ' + (v.voiceURI || ''); return VOICE_F.test(n) ? 'f' : VOICE_M.test(n) ? 'm' : ''; }
+/* Escolhe a voz para quem fala no diálogo: uma voz feminina ou masculina no sotaque escolhido.
+   Se o aparelho só tem uma voz (comum no Chrome do Android), muda o tom dela para diferenciar. */
+function pickVoice(sex, who) {
+  const vs = voicesFor();
+  if (!vs.length) return { v: null, pitch: sex === 'm' ? 0.75 : 1 };
+  if (!sex) return { v: vs[(who === 'B' && vs.length > 1) ? 1 : 0], pitch: (who === 'B' && vs.length < 2) ? 1.2 : 1 };
+  const exact = vs.find(v => voiceSex(v) === sex);
+  if (exact) return { v: exact, pitch: 1 };
+  const unknown = vs.find(v => !voiceSex(v)), v = unknown || vs[0], vsx = voiceSex(v) || 'f';
+  return { v, pitch: sex === vsx ? 1 : sex === 'm' ? 0.75 : 1.3 };
 }
 function speak(text, o) {
   o = o || {};
@@ -168,12 +188,11 @@ function speak(text, o) {
     if (!TTS.ok) { res(false); return; }
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text), vs = voicesFor();
-      const v = vs.length ? vs[(o.who === 'B' && vs.length > 1) ? 1 : 0] : null;
+      const u = new SpeechSynthesisUtterance(text), pk = pickVoice(o.sex, o.who), v = pk.v;
       if (v) u.voice = v;
       u.lang = v ? v.lang : (st ? st.profile.accent : 'en-US');
       u.rate = o.slow ? 0.7 : (st ? st.profile.rate : 0.9);
-      u.pitch = (o.who === 'B' && vs.length < 2) ? 1.2 : 1;
+      u.pitch = pk.pitch;
       u.onend = () => res(true); u.onerror = () => res(false);
       speechSynthesis.speak(u);
     } catch (e) { res(false); }
@@ -887,7 +906,7 @@ async function playDialog() {
   for (let i = 0; i < lines.length; i++) {
     if (tok !== TTS.token || !S || S.steps[S.i] !== 'ouvir') return;
     s.playing = i; markPlaying();
-    await speak(lines[i].en, { slow: s.slow, who: lines[i].s });
+    await speak(lines[i].en, { slow: s.slow, who: lines[i].s, sex: (S.lesson.voices || {})[lines[i].s] });
     if (tok !== TTS.token) return;
     await new Promise(r => setTimeout(r, 350));
   }
@@ -1224,7 +1243,7 @@ const A = {
   'dlg-play': () => { if (S.sub.playing >= 0) { stopSpeak(); S.sub.playing = -1; route(); } else { playDialog().then(() => { if (S && S.sub && S.steps[S.i] === 'ouvir') route(); }); route(); } },
   'dlg-slow': () => { S.sub.slow = !S.sub.slow; route(); },
   'dlg-show': () => { S.sub.show = !S.sub.show; route(); },
-  'ln-play': d => { stopSpeak(); const ln = S.lesson.lines[+d.i]; S.sub.playing = +d.i; markPlaying(); speak(ln.en, { slow: S.sub.slow, who: ln.s }).then(() => { if (S && S.sub) { S.sub.playing = -1; markPlaying(); } }); },
+  'ln-play': d => { stopSpeak(); const ln = S.lesson.lines[+d.i]; S.sub.playing = +d.i; markPlaying(); speak(ln.en, { slow: S.sub.slow, who: ln.s, sex: (S.lesson.voices || {})[ln.s] }).then(() => { if (S && S.sub) { S.sub.playing = -1; markPlaying(); } }); },
   'ln-pt': d => { S.sub.pt[d.i] = true; route(); },
   word: d => { const w = S.sub.word; S.sub.word = w && w.li === +d.li && w.k === d.k ? null : { li: +d.li, k: d.k }; route(); },
   report: async () => {
