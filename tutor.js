@@ -11,17 +11,17 @@ window.Tutor = (function () {
   /* ---------- números de um aluno (função pura, recebe o estado salvo) ---------- */
   function daysBack(t, n) { const a = []; for (let i = n - 1; i >= 0; i--) a.push(U.addDays(t, -i)); return a; }
   function sumDays(s, list) {
-    const r = { dias: 0, met: 0, min: 0, sess: 0, gr: { r: 0, w: 0 }, iv: { acertei: 0, quase: 0, errei: 0 }, rv: { facil: 0, dificil: 0, errei: 0 }, pr: { s: 0, n: 0 }, pa: { ok: 0, no: 0, sem: 0 }, vc: { r: 0, w: 0 } };
+    const r = { dias: 0, met: 0, min: 0, sess: 0, gr: { r: 0, w: 0 }, iv: { acertei: 0, quase: 0, errei: 0 }, rv: { facil: 0, dificil: 0, errei: 0 }, pr: { s: 0, n: 0 }, pa: { ok: 0, no: 0, sem: 0 }, vc: { r: 0, w: 0 }, pv: { r: 0, w: 0 }, es: { r: 0, w: 0 }, fa: { n: 0, q: 0 } };
     const goal = (s.profile && s.profile.goal) || 20;
     list.forEach(d => {
       const x = s.days && s.days[d]; if (!x) return;
       if (x.min > 0) r.dias++;
       if (x.done || x.min >= goal) r.met++;
       r.min += x.min || 0;
-      ['gr', 'iv', 'rv', 'pr', 'pa', 'vc'].forEach(k => { if (x[k]) Object.keys(x[k]).forEach(f => { r[k][f] = (r[k][f] || 0) + x[k][f]; }); });
+      ['gr', 'iv', 'rv', 'pr', 'pa', 'vc', 'pv', 'es', 'fa'].forEach(k => { if (x[k]) Object.keys(x[k]).forEach(f => { r[k][f] = (r[k][f] || 0) + x[k][f]; }); });
     });
     r.sess = (s.sessions || []).filter(x => list.includes(x.date) && x.kind !== 'pratica').length;
-    const ok = r.gr.r + r.iv.acertei + r.rv.facil + r.rv.dificil + r.vc.r, mid = r.iv.quase, bad = r.gr.w + r.iv.errei + r.rv.errei + r.vc.w;
+    const ok = r.gr.r + r.iv.acertei + r.rv.facil + r.rv.dificil + r.vc.r + r.pv.r + r.es.r, mid = r.iv.quase, bad = r.gr.w + r.iv.errei + r.rv.errei + r.vc.w + r.pv.w + r.es.w;
     r.ok = ok; r.mid = mid; r.bad = bad; r.total = ok + mid + bad;
     r.pct = r.total ? Math.round(100 * (ok + mid / 2) / r.total) : null;
     r.pron = r.pr.n ? Math.round(r.pr.s / r.pr.n) : null;
@@ -151,11 +151,12 @@ window.Tutor = (function () {
       '</div><p class="small muted mt">Verde forte: meta do dia cumprida. Verde claro: estudou menos que a meta. ' + sumDays(s, cal).dias + ' de 28 dias com estudo.</p></div>';
     // acertos e erros por exercício
     h += '<div class="card mt"><h3>Acertos e erros por exercício</h3><div class="stack">' +
-      exRow('Vocabulário', r.vc.r, 0, r.vc.w, ['certos', '', 'erros']) +
+      exRow('Vocabulário', r.vc.r + r.pv.r, 0, r.vc.w + r.pv.w, ['certos', '', 'erros']) +
+      exRow('Escuta', r.es.r, 0, r.es.w, ['certos', '', 'erros']) +
       exRow('Gramática', r.gr.r, 0, r.gr.w, ['certos', '', 'erros']) +
       exRow('Ida e volta (tradução)', r.iv.acertei, r.iv.quase, r.iv.errei, ['acertou', 'quase', 'errou']) +
       exRow('Revisão de frases', r.rv.facil + r.rv.dificil, 0, r.rv.errei, ['lembrou', '', 'esqueceu']) +
-      '</div><div class="setrow" style="border:0;padding-bottom:0"><span>Pronúncia</span><b>' + (r.pron != null ? r.pron + ' de 100 em ' + r.pr.n + ' frases' + (r.pa.sem ? ' (' + r.pa.sem + ' sem nota)' : '') : (r.pa.ok + r.pa.no + r.pa.sem) ? 'sem nota em ' + (r.pa.ok + r.pa.no + r.pa.sem) + ' frases (o reconhecimento de fala não respondeu)' : 'sem gravações no período') + '</b></div></div>';
+      '</div><div class="setrow" style="border:0;padding-bottom:0"><span>Pronúncia</span><b>' + (r.pron != null ? r.pron + ' de 100 em ' + r.pr.n + ' frases' + (r.pa.sem ? ' (' + r.pa.sem + ' sem nota)' : '') : (r.pa.ok + r.pa.no + r.pa.sem) ? 'sem nota em ' + (r.pa.ok + r.pa.no + r.pa.sem) + ' frases (o reconhecimento de fala não respondeu)' : 'sem gravações no período') + '</b></div><div class="setrow" style="border:0;padding-top:0;padding-bottom:0"><span>Fala na seção Praticar</span><b>' + ((r.fa.n + r.fa.q) ? (r.fa.n + r.fa.q) + ' frases faladas' : 'sem dados no período') + '</b></div></div>';
     // gramática por regra
     const rules = U.C.rules.map(q => ({ q, g: (s.grammar || {})[q.id] })).filter(z => z.g && (z.g.right + z.g.wrong) > 0)
       .sort((a, b) => (b.g.wrong / (b.g.right + b.g.wrong)) - (a.g.wrong / (a.g.right + a.g.wrong)));

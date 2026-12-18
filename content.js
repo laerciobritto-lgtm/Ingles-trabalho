@@ -1271,5 +1271,173 @@ window.CONTENT = (function () {
     fewer: 'menos', catalog: 'catálogo', levels: 'níveis'
   };
 
-  return { modules, tracks, trackOrder, situations, areas, lessons, rules, levelTest, areaPacks, dict };
+  /* Banco de palavras da seção Vocabulário: temas de trabalho, cada palavra com tradução e um exemplo próprio.
+     Formato de cada linha: inglês ~ português ~ exemplo em inglês ~ exemplo em português. */
+  const WB = (id, name, desc, lv, rows) => ({ id, name, desc, lv, words: rows.map((r, i) => { const p = r.split(' ~ '); return { id: id + '-' + i, en: p[0], pt: p[1], ex: p[2], expt: p[3] }; }) });
+  const wordBank = [
+    WB('reun', 'Reuniões', 'Pauta, decisões e próximos passos', 'base', [
+      'agenda ~ pauta ~ Let\'s go through the agenda first. ~ Vamos passar pela pauta primeiro.',
+      'attendee ~ participante ~ We have eight attendees today. ~ Temos oito participantes hoje.',
+      'minutes ~ ata ~ Who is taking the minutes? ~ Quem está fazendo a ata?',
+      'topic ~ assunto, tema ~ The next topic is the budget. ~ O próximo assunto é o orçamento.',
+      'decision ~ decisão ~ We need a decision by Friday. ~ Precisamos de uma decisão até sexta.',
+      'action item ~ tarefa combinada ~ I have two action items from the meeting. ~ Fiquei com duas tarefas da reunião.',
+      'follow up ~ dar retorno, acompanhar ~ I will follow up with the supplier. ~ Vou dar retorno ao fornecedor.',
+      'postpone ~ adiar ~ Can we postpone the meeting to Monday? ~ Podemos adiar a reunião para segunda?',
+      'schedule ~ agendar; agenda ~ Let\'s schedule a call for next week. ~ Vamos agendar uma ligação para a semana que vem.',
+      'point out ~ destacar, apontar ~ She pointed out a problem in the plan. ~ Ela apontou um problema no plano.',
+      'agree ~ concordar ~ I agree with you on this point. ~ Concordo com você neste ponto.',
+      'wrap up ~ encerrar ~ Let\'s wrap up and send the summary. ~ Vamos encerrar e mandar o resumo.'
+    ]),
+    WB('mail', 'E-mails e mensagens', 'Pedir, responder, anexar e cobrar', 'base', [
+      'attachment ~ anexo ~ The report is in the attachment. ~ O relatório está no anexo.',
+      'reply ~ responder; resposta ~ Thanks for the quick reply. ~ Obrigado pela resposta rápida.',
+      'forward ~ encaminhar ~ I will forward the invoice to finance. ~ Vou encaminhar a nota ao financeiro.',
+      'subject ~ assunto ~ Please write the order number in the subject. ~ Escreva o número do pedido no assunto, por favor.',
+      'request ~ pedido, solicitação ~ I have a quick request for you. ~ Tenho um pedido rápido para você.',
+      'reminder ~ lembrete ~ This is a friendly reminder about the deadline. ~ Este é um lembrete sobre o prazo.',
+      'confirm ~ confirmar ~ Could you confirm the delivery date? ~ Você pode confirmar a data de entrega?',
+      'available ~ disponível ~ Are you available tomorrow at ten? ~ Você está disponível amanhã às dez?',
+      'regarding ~ sobre, a respeito de ~ I am writing regarding the last shipment. ~ Escrevo sobre o último envio.',
+      'as soon as possible ~ o quanto antes ~ Please send it as soon as possible. ~ Por favor, envie o quanto antes.',
+      'let me know ~ me avise ~ Let me know if you need anything else. ~ Me avise se precisar de mais alguma coisa.',
+      'kind regards ~ atenciosamente ~ Kind regards, Ana. ~ Atenciosamente, Ana.'
+    ]),
+    WB('proj', 'Prazos e projetos', 'Planejar, atrasar e entregar', 'inter', [
+      'deadline ~ prazo final ~ The deadline is the end of the month. ~ O prazo final é o fim do mês.',
+      'milestone ~ marco, etapa ~ We reached the first milestone. ~ Chegamos ao primeiro marco.',
+      'delay ~ atraso; atrasar ~ The rain caused a two-day delay. ~ A chuva causou dois dias de atraso.',
+      'on track ~ dentro do previsto ~ The project is on track. ~ O projeto está dentro do previsto.',
+      'behind schedule ~ atrasado no cronograma ~ We are a week behind schedule. ~ Estamos uma semana atrasados no cronograma.',
+      'priority ~ prioridade ~ Safety is our first priority. ~ Segurança é a nossa primeira prioridade.',
+      'resources ~ recursos ~ We need more resources for this phase. ~ Precisamos de mais recursos para esta fase.',
+      'stakeholder ~ parte interessada ~ All stakeholders approved the plan. ~ Todas as partes interessadas aprovaram o plano.',
+      'scope ~ escopo ~ The client changed the scope again. ~ O cliente mudou o escopo de novo.',
+      'estimate ~ estimativa; estimar ~ Can you give me a rough estimate? ~ Você me dá uma estimativa aproximada?',
+      'kick off ~ dar início ~ We kick off the project on Monday. ~ Damos início ao projeto na segunda.',
+      'deliverable ~ entrega, resultado esperado ~ The main deliverable is the final report. ~ A entrega principal é o relatório final.'
+    ]),
+    WB('logi', 'Logística e entregas', 'Estoque, transporte e pedidos', 'base', [
+      'warehouse ~ armazém, depósito ~ The pallets are in the warehouse. ~ Os paletes estão no armazém.',
+      'shipment ~ envio, carga ~ The shipment left this morning. ~ A carga saiu hoje de manhã.',
+      'carrier ~ transportadora ~ The carrier will pick up at three. ~ A transportadora vai coletar às três.',
+      'stock ~ estoque ~ We have enough stock for two weeks. ~ Temos estoque para duas semanas.',
+      'lead time ~ prazo de entrega ~ The lead time is twenty days. ~ O prazo de entrega é de vinte dias.',
+      'tracking number ~ código de rastreio ~ Can you send me the tracking number? ~ Pode me mandar o código de rastreio?',
+      'purchase order ~ pedido de compra ~ We received the purchase order yesterday. ~ Recebemos o pedido de compra ontem.',
+      'customs ~ alfândega ~ The goods are stuck in customs. ~ A mercadoria está parada na alfândega.',
+      'pick up ~ coletar, buscar ~ The truck will pick up the boxes tomorrow. ~ O caminhão vai coletar as caixas amanhã.',
+      'inventory ~ inventário ~ We do the inventory every month. ~ Fazemos o inventário todo mês.',
+      'supplier ~ fornecedor ~ Our main supplier is in China. ~ Nosso principal fornecedor fica na China.',
+      'freight ~ frete ~ The freight cost went up this year. ~ O custo do frete subiu este ano.'
+    ]),
+    WB('nume', 'Números e dinheiro', 'Custos, preços e resultados', 'inter', [
+      'budget ~ orçamento ~ We are still within budget. ~ Ainda estamos dentro do orçamento.',
+      'cost ~ custo ~ The cost per unit dropped. ~ O custo por unidade caiu.',
+      'invoice ~ nota fiscal, fatura ~ The invoice is due next week. ~ A fatura vence na semana que vem.',
+      'quote ~ cotação, orçamento ~ We asked three suppliers for a quote. ~ Pedimos cotação a três fornecedores.',
+      'discount ~ desconto ~ They offered a five percent discount. ~ Eles ofereceram cinco por cento de desconto.',
+      'revenue ~ receita, faturamento ~ Revenue grew ten percent this quarter. ~ O faturamento cresceu dez por cento neste trimestre.',
+      'profit ~ lucro ~ The new product brings more profit. ~ O produto novo traz mais lucro.',
+      'increase ~ aumento; aumentar ~ We expect an increase in sales. ~ Esperamos um aumento nas vendas.',
+      'decrease ~ queda; diminuir ~ There was a small decrease in orders. ~ Houve uma pequena queda nos pedidos.',
+      'quarter ~ trimestre ~ The results for the third quarter are good. ~ Os resultados do terceiro trimestre são bons.',
+      'average ~ média ~ The average delivery time is four days. ~ O tempo médio de entrega é de quatro dias.',
+      'payment ~ pagamento ~ The payment was made on Monday. ~ O pagamento foi feito na segunda.'
+    ]),
+    WB('qual', 'Produção e qualidade', 'Linha, defeitos e melhorias', 'inter', [
+      'production line ~ linha de produção ~ The production line stopped for an hour. ~ A linha de produção parou por uma hora.',
+      'defect ~ defeito ~ We found a defect in the last batch. ~ Encontramos um defeito no último lote.',
+      'batch ~ lote ~ This batch is ready for testing. ~ Este lote está pronto para teste.',
+      'inspection ~ inspeção ~ The inspection is every morning. ~ A inspeção é todas as manhãs.',
+      'root cause ~ causa raiz ~ We need to find the root cause. ~ Precisamos encontrar a causa raiz.',
+      'improvement ~ melhoria ~ This change is a big improvement. ~ Esta mudança é uma grande melhoria.',
+      'downtime ~ tempo parado ~ The downtime cost us two hundred units. ~ O tempo parado nos custou duzentas unidades.',
+      'output ~ produção, volume produzido ~ Our daily output is five thousand pieces. ~ Nossa produção diária é de cinco mil peças.',
+      'standard ~ padrão, norma ~ The parts meet the quality standard. ~ As peças atendem ao padrão de qualidade.',
+      'shift ~ turno ~ I work on the morning shift. ~ Trabalho no turno da manhã.',
+      'safety ~ segurança ~ Please wear your safety glasses. ~ Use os óculos de segurança, por favor.',
+      'run out of ~ ficar sem ~ We ran out of labels yesterday. ~ Ficamos sem etiquetas ontem.'
+    ]),
+    WB('viag', 'Viagens a trabalho', 'Voo, hotel e visita a clientes', 'base', [
+      'flight ~ voo ~ My flight leaves at seven. ~ Meu voo sai às sete.',
+      'boarding pass ~ cartão de embarque ~ Here is my boarding pass. ~ Aqui está meu cartão de embarque.',
+      'booking ~ reserva ~ I have a booking under the name Silva. ~ Tenho uma reserva no nome Silva.',
+      'check in ~ fazer o check-in ~ I would like to check in, please. ~ Gostaria de fazer o check-in, por favor.',
+      'luggage ~ bagagem ~ My luggage did not arrive. ~ Minha bagagem não chegou.',
+      'receipt ~ recibo ~ Can I have a receipt, please? ~ Pode me dar um recibo, por favor?',
+      'expenses ~ despesas ~ I need to report my travel expenses. ~ Preciso prestar contas das despesas da viagem.',
+      'site visit ~ visita à planta, visita técnica ~ We have a site visit on Tuesday. ~ Temos uma visita técnica na terça.',
+      'layover ~ escala ~ I have a three-hour layover in Miami. ~ Tenho uma escala de três horas em Miami.',
+      'jet lag ~ cansaço do fuso ~ I still have jet lag today. ~ Ainda estou com o cansaço do fuso hoje.',
+      'directions ~ instruções de caminho ~ Can you give me directions to the office? ~ Você me explica como chegar ao escritório?',
+      'taxi rank ~ ponto de táxi ~ The taxi rank is outside the airport. ~ O ponto de táxi fica fora do aeroporto.'
+    ]),
+    WB('pess', 'Pessoas e carreira', 'Equipe, cargos e desempenho', 'avanc', [
+      'colleague ~ colega de trabalho ~ My colleague will join the call. ~ Meu colega vai entrar na ligação.',
+      'team leader ~ líder de equipe ~ Talk to the team leader first. ~ Fale primeiro com o líder da equipe.',
+      'skills ~ habilidades ~ This job needs good communication skills. ~ Este trabalho pede boa comunicação.',
+      'feedback ~ retorno, avaliação ~ Thanks for the feedback on my report. ~ Obrigado pelo retorno sobre o meu relatório.',
+      'training ~ treinamento ~ The training starts next month. ~ O treinamento começa no mês que vem.',
+      'promotion ~ promoção ~ She got a promotion last year. ~ Ela foi promovida no ano passado.',
+      'responsible for ~ responsável por ~ I am responsible for the night shift. ~ Sou responsável pelo turno da noite.',
+      'hire ~ contratar ~ We plan to hire two analysts. ~ Planejamos contratar dois analistas.',
+      'goal ~ meta, objetivo ~ Our goal is zero accidents. ~ Nossa meta é zero acidentes.',
+      'workload ~ carga de trabalho ~ The workload is heavy this week. ~ A carga de trabalho está pesada esta semana.',
+      'performance ~ desempenho ~ We review performance twice a year. ~ Avaliamos o desempenho duas vezes por ano.',
+      'day off ~ dia de folga ~ I am taking a day off on Friday. ~ Vou tirar folga na sexta.'
+    ]),
+    WB('verb', 'Verbos do dia a dia', 'Expressões com duas palavras muito usadas', 'avanc', [
+      'set up ~ organizar, montar ~ Can you set up the meeting room? ~ Você pode organizar a sala de reunião?',
+      'find out ~ descobrir ~ Let me find out what happened. ~ Deixe eu descobrir o que aconteceu.',
+      'carry on ~ continuar ~ Please carry on with the presentation. ~ Por favor, continue a apresentação.',
+      'look into ~ verificar, investigar ~ I will look into the problem today. ~ Vou verificar o problema hoje.',
+      'deal with ~ lidar com, resolver ~ Who will deal with this complaint? ~ Quem vai resolver esta reclamação?',
+      'figure out ~ entender, resolver ~ We need to figure out a new route. ~ Precisamos encontrar uma rota nova.',
+      'call off ~ cancelar ~ They called off the visit. ~ Eles cancelaram a visita.',
+      'catch up ~ colocar o assunto em dia ~ Let\'s catch up after lunch. ~ Vamos colocar o assunto em dia depois do almoço.',
+      'go over ~ revisar ~ Let\'s go over the numbers again. ~ Vamos revisar os números de novo.',
+      'hand in ~ entregar ~ Please hand in the report by Friday. ~ Entregue o relatório até sexta, por favor.',
+      'turn down ~ recusar ~ The client turned down our offer. ~ O cliente recusou a nossa proposta.',
+      'back up ~ apoiar; fazer cópia ~ The data supports our idea and backs it up. ~ Os dados apoiam a nossa ideia.'
+    ]),
+    WB('tele', 'Ligações e videochamadas', 'Áudio, tela e conexão', 'base', [
+      'mute ~ deixar no mudo; mudo ~ You are on mute. ~ Você está no mudo.',
+      'share my screen ~ compartilhar a tela ~ Let me share my screen. ~ Deixe eu compartilhar a minha tela.',
+      'can you hear me ~ você me ouve ~ Can you hear me now? ~ Você me ouve agora?',
+      'break up ~ cortar, falhar (a voz) ~ Sorry, you are breaking up. ~ Desculpe, sua voz está cortando.',
+      'hang up ~ desligar ~ I will hang up and call you back. ~ Vou desligar e te ligar de volta.',
+      'call back ~ ligar de volta ~ Can I call you back in five minutes? ~ Posso te ligar de volta em cinco minutos?',
+      'link ~ link ~ I sent the link in the chat. ~ Mandei o link no chat.',
+      'join ~ entrar (na reunião) ~ Two more people will join soon. ~ Mais duas pessoas vão entrar logo.',
+      'speak up ~ falar mais alto ~ Could you speak up a little? ~ Você pode falar um pouco mais alto?',
+      'connection ~ conexão ~ My connection is slow today. ~ Minha conexão está lenta hoje.',
+      'camera ~ câmera ~ I will turn on my camera. ~ Vou ligar a minha câmera.',
+      'background noise ~ barulho de fundo ~ There is some background noise. ~ Tem um pouco de barulho de fundo.'
+    ])
+  ];
+  /* Perguntas de trabalho para a seção Fala: o aluno responde do seu jeito; o app mostra um exemplo de resposta. */
+  const SQ = (lv, q, pt, model) => ({ lv, q, pt, model });
+  const speakQs = [
+    SQ('base', 'What do you do?', 'O que você faz?', 'I work in logistics. I plan the deliveries for our customers.'),
+    SQ('base', 'Where do you work?', 'Onde você trabalha?', 'I work at a factory in Sorocaba, in the planning area.'),
+    SQ('base', 'How long have you worked there?', 'Há quanto tempo você trabalha lá?', 'I have worked there for five years.'),
+    SQ('base', 'What time do you start work?', 'Que horas você começa a trabalhar?', 'I usually start at eight and finish at five.'),
+    SQ('base', 'How was your weekend?', 'Como foi o seu fim de semana?', 'It was great. I rested and visited my family.'),
+    SQ('base', 'Can you spell your name, please?', 'Você pode soletrar o seu nome?', 'Sure. It is S, I, L, V, A.'),
+    SQ('base', 'What is your team responsible for?', 'Pelo que a sua equipe é responsável?', 'My team is responsible for stock and shipments.'),
+    SQ('inter', 'What are you working on this week?', 'No que você está trabalhando esta semana?', 'This week I am preparing the monthly report and visiting a supplier.'),
+    SQ('inter', 'Can you give me a quick update on the project?', 'Você pode me dar uma atualização rápida do projeto?', 'Sure. We finished the first phase, and we are on track for the deadline.'),
+    SQ('inter', 'What was the biggest problem last month?', 'Qual foi o maior problema do mês passado?', 'The biggest problem was a delay at customs, but we solved it in three days.'),
+    SQ('inter', 'Could you describe a normal day at work?', 'Você pode descrever um dia normal de trabalho?', 'In the morning I check the orders, then I have a short meeting with my team.'),
+    SQ('inter', 'Why did the shipment arrive late?', 'Por que a carga chegou atrasada?', 'It arrived late because the truck had a problem on the road.'),
+    SQ('inter', 'What would you change in your process?', 'O que você mudaria no seu processo?', 'I would use a better system to track the stock in real time.'),
+    SQ('avanc', 'How do you deal with a difficult customer?', 'Como você lida com um cliente difícil?', 'I listen first, I explain what we can do, and I follow up until the problem is solved.'),
+    SQ('avanc', 'What would you do if a key supplier stopped delivering?', 'O que você faria se um fornecedor importante parasse de entregar?', 'I would contact a backup supplier and adjust the production plan to protect the main orders.'),
+    SQ('avanc', 'Which result are you most proud of?', 'De qual resultado você mais se orgulha?', 'I am proud that we reduced our delivery time by twenty percent last year.'),
+    SQ('flu', 'Do you think remote work is good for teams?', 'Você acha que o trabalho remoto é bom para as equipes?', 'I think it works well for focused tasks, although teams still need time together to build trust.'),
+    SQ('flu', 'How would you convince your boss to invest in a new tool?', 'Como você convenceria o seu chefe a investir em uma ferramenta nova?', 'I would show the cost of the current problem and how quickly the tool would pay for itself.'),
+    SQ('flu', 'What advice would you give to a new colleague?', 'Que conselho você daria a um colega novo?', 'I would tell them to ask questions early and to learn how each area depends on the others.')
+  ];
+  return { modules, tracks, trackOrder, situations, areas, lessons, rules, levelTest, areaPacks, dict, wordBank, speakQs };
 })();
