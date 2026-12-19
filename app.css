@@ -284,3 +284,7 @@ button.pcard{width:100%;text-align:left;font:inherit;cursor:pointer}
 .dots{display:inline-flex;gap:4px;align-items:center}
 .dots i{width:9px;height:9px;border-radius:50%;background:var(--line);display:block}
 .dots i.on{background:var(--green)}
+/* 0.6.6: texto longo à direita de uma linha quebra sem passar por cima do rótulo; regra tocável no Progresso do aluno */
+.setrow>span{min-width:0;flex:0 1 auto}.setrow>b{min-width:0;flex:0 1 auto;text-align:right;overflow-wrap:anywhere}
+.exbtn{display:grid;gap:6px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:10px}
+.exbtn:focus-visible{outline:2px solid var(--blue);outline-offset:4px}

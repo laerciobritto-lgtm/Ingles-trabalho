@@ -10,15 +10,18 @@ window.Tutor = (function () {
 
   /* ---------- números de um aluno (função pura, recebe o estado salvo) ---------- */
   function daysBack(t, n) { const a = []; for (let i = n - 1; i >= 0; i--) a.push(U.addDays(t, -i)); return a; }
+  const KEYS = ['gr', 'iv', 'rv', 'pr', 'pa', 'vc', 'pv', 'es', 'fa'];
+  /* conta como dia de estudo quem tem minutos ou qualquer exercício registrado no dia */
+  function studied(x) { return !!x && (x.min > 0 || KEYS.some(k => x[k] && Object.keys(x[k]).some(f => x[k][f] > 0))); }
   function sumDays(s, list) {
     const r = { dias: 0, met: 0, min: 0, sess: 0, gr: { r: 0, w: 0 }, iv: { acertei: 0, quase: 0, errei: 0 }, rv: { facil: 0, dificil: 0, errei: 0 }, pr: { s: 0, n: 0 }, pa: { ok: 0, no: 0, sem: 0 }, vc: { r: 0, w: 0 }, pv: { r: 0, w: 0 }, es: { r: 0, w: 0 }, fa: { n: 0, q: 0 } };
     const goal = (s.profile && s.profile.goal) || 20;
     list.forEach(d => {
       const x = s.days && s.days[d]; if (!x) return;
-      if (x.min > 0) r.dias++;
+      if (studied(x)) r.dias++;
       if (x.done || x.min >= goal) r.met++;
       r.min += x.min || 0;
-      ['gr', 'iv', 'rv', 'pr', 'pa', 'vc', 'pv', 'es', 'fa'].forEach(k => { if (x[k]) Object.keys(x[k]).forEach(f => { r[k][f] = (r[k][f] || 0) + x[k][f]; }); });
+      KEYS.forEach(k => { if (x[k]) Object.keys(x[k]).forEach(f => { r[k][f] = (r[k][f] || 0) + x[k][f]; }); });
     });
     r.sess = (s.sessions || []).filter(x => list.includes(x.date) && x.kind !== 'pratica').length;
     const ok = r.gr.r + r.iv.acertei + r.rv.facil + r.rv.dificil + r.vc.r + r.pv.r + r.es.r, mid = r.iv.quase, bad = r.gr.w + r.iv.errei + r.rv.errei + r.vc.w + r.pv.w + r.es.w;
@@ -27,7 +30,7 @@ window.Tutor = (function () {
     r.pron = r.pr.n ? Math.round(r.pr.s / r.pr.n) : null;
     return r;
   }
-  function lastStudy(s) { const k = Object.keys(s.days || {}).filter(d => s.days[d].min > 0).sort(); return k.length ? k[k.length - 1] : null; }
+  function lastStudy(s) { const k = Object.keys(s.days || {}).filter(d => studied(s.days[d])).sort(); return k.length ? k[k.length - 1] : null; }
   function gap(t, d) { if (!d) return null; const a = t.split('-').map(Number), b = d.split('-').map(Number); return Math.round((new Date(a[0], a[1] - 1, a[2]) - new Date(b[0], b[1] - 1, b[2])) / 864e5); }
   function weakRules(s, n) {
     return U.C.rules.map(r => ({ r, g: (s.grammar || {})[r.id] })).filter(x => x.g && x.g.wrong).sort((a, b) => (b.g.wrong / (b.g.right + b.g.wrong)) - (a.g.wrong / (a.g.right + a.g.wrong)) || b.g.wrong - a.g.wrong).slice(0, n || 3);
@@ -40,6 +43,7 @@ window.Tutor = (function () {
     r.mastered = Object.values(s.phrases || {}).filter(p => p.status === 'mastered').length;
     r.phrases = Object.keys(s.phrases || {}).length;
     r.lessons = (s.done || []).length;
+    const ws = Object.values(s.words || {}); r.words = ws.length; r.wordsM = ws.filter(w => w.m).length;
     return r;
   }
   const lastTxt = (g) => g == null ? 'ainda não estudou' : g === 0 ? 'estudou hoje' : g === 1 ? 'estudou ontem' : 'há ' + g + ' dias sem estudar';
@@ -106,7 +110,7 @@ window.Tutor = (function () {
       const s = r.s, wk = daysBack(t, 7);
       return '<button class="stu" data-a="t-open" data-id="' + U.esc(keyOf(r.x)) + '"><span class="nm">' + U.esc(r.x.nome || r.x.email) + '</span>' + badge(r.x.status) +
         '<span class="small muted">' + (s ? lastTxt(s.gap) + ' · ' + s.dias + ' de 7 dias · acertos ' + pctTxt(s.pct) : 'Acesso liberado, ainda não entrou no app') + '</span>' +
-        '<span class="dots" aria-hidden="true">' + wk.map(d => '<i class="' + (r.x.estado && r.x.estado.days && r.x.estado.days[d] && r.x.estado.days[d].min > 0 ? 'on' : '') + '"></i>').join('') + '</span></button>';
+        '<span class="dots" aria-hidden="true">' + wk.map(d => '<i class="' + (r.x.estado && r.x.estado.days && studied(r.x.estado.days[d]) ? 'on' : '') + '"></i>').join('') + '</span></button>';
     }).join('') : '<p class="muted">Nenhum aluno neste filtro.</p>') + '</div>';
     h += '<button class="btn ghost full mt" data-a="t-reload">Atualizar a lista</button>';
     shell(h);
@@ -127,27 +131,26 @@ window.Tutor = (function () {
     return out;
   }
 
-  function renderStudent(x) {
-    const t = U.today(), s = x.estado, per = T.per;
-    let h = '<div class="shead" style="padding:0 0 8px"><button class="ib" data-a="t-back" aria-label="Voltar para a lista">' + U.ICON.back + '</button></div>' +
-      '<h1 style="margin:0">' + U.esc(x.nome || x.email) + '</h1><div class="row" style="margin:6px 0 4px">' + badge(x.status) + '<span class="small muted" style="overflow-wrap:anywhere">' + U.esc(x.email) + '</span></div>';
-    if (!s) {
-      h += '<p class="muted mt">' + (x.status === 'liberado' ? 'O acesso está liberado, mas a pessoa ainda não entrou no app.' : 'Ainda não há estudo registrado.') + '</p>' + actions(x);
-      return shell(h);
-    }
-    const r = summary(s, t, per), p = s.profile || {};
-    h += '<p class="small muted">' + ({ b1: 'Básico 1', b2: 'Básico 2', i1: 'Intermediário', a1: 'Avançado', f1: 'Fluente' }[p.level] || 'Básico 1') + ' · trilha ' + (((U.C.tracks || []).find(t => t.id === (p.track || { i1: 'inter', a1: 'avanc', f1: 'flu' }[p.level] || 'base')) || { name: 'Básico' }).name) + ' · meta de ' + (p.goal || 20) + ' min por dia · ' + lastTxt(r.gap) + '</p>' + perSeg();
+  function noteRow(title, val, note) {
+    return '<div class="exr"><div class="row"><b class="grow">' + title + '</b><span class="small muted">' + val + '</span></div><div class="small muted">' + note + '</div></div>';
+  }
+  /* acompanhamento de um aluno: o tutor vê na ficha do aluno e o aluno vê na tela Progresso.
+     o: { mine: true na tela do aluno, after: html depois dos números, totals: linhas extras no total } */
+  function detail(s, t, per, o) {
+    o = o || {};
+    const r = summary(s, t, per), p = s.profile || {}, mine = !!o.mine;
+    let h = '';
     const diff = (a, b) => a == null || b == null ? '' : '<span class="small ' + (a >= b ? 'up' : 'down') + '">' + (a >= b ? '+' : '') + (a - b) + '</span>';
     h += '<div class="figs mt"><div class="fig"><b>' + r.dias + '<span style="font-size:18px"> / ' + per + '</span></b><span>dias com estudo</span></div>' +
       '<div class="fig"><b>' + r.min + '</b><span>minutos ' + diff(r.min, r.prev.min) + '</span></div>' +
       '<div class="fig"><b>' + pctTxt(r.pct) + '</b><span>acertos ' + diff(r.pct, r.prev.pct) + '</span></div>' +
       '<div class="fig"><b>' + (r.pron == null ? '—' : r.pron) + '</b><span>pronúncia média ' + diff(r.pron, r.prev.pron) + '</span></div></div>' +
-      '<p class="small muted" style="margin-top:8px">Os números pequenos comparam com o período anterior.</p>';
+      '<p class="small muted" style="margin-top:8px">Os números pequenos comparam com ' + (per === 7 ? 'os 7 dias anteriores' : 'os 30 dias anteriores') + '.</p>' + (o.after || '');
     // frequência: últimos 28 dias
     const cal = daysBack(t, 28), goal = p.goal || 20;
     h += '<div class="card mt"><h3>Frequência nos últimos 28 dias</h3><div class="cal">' +
       cal.slice(0, 7).map(d => { const q = d.split('-').map(Number); return '<span class="h">' + U.WD[new Date(q[0], q[1] - 1, q[2]).getDay()].slice(0, 3) + '</span>'; }).join('') +
-      cal.map(d => { const v = s.days && s.days[d]; const m = v ? v.min : 0; const cls = !m ? '' : (v.done || m >= goal) ? 'met' : 'part'; return '<span class="' + cls + '" title="' + U.fmtDate(d) + ': ' + m + ' min">' + Number(d.slice(8)) + '</span>'; }).join('') +
+      cal.map(d => { const v = s.days && s.days[d]; const m = v ? v.min : 0; const cls = !studied(v) ? '' : (v.done || m >= goal) ? 'met' : 'part'; return '<span class="' + cls + '" title="' + U.fmtDate(d) + ': ' + m + ' min">' + Number(d.slice(8)) + '</span>'; }).join('') +
       '</div><p class="small muted mt">Verde forte: meta do dia cumprida. Verde claro: estudou menos que a meta. ' + sumDays(s, cal).dias + ' de 28 dias com estudo.</p></div>';
     // acertos e erros por exercício
     h += '<div class="card mt"><h3>Acertos e erros por exercício</h3><div class="stack">' +
@@ -156,18 +159,38 @@ window.Tutor = (function () {
       exRow('Gramática', r.gr.r, 0, r.gr.w, ['certos', '', 'erros']) +
       exRow('Ida e volta (tradução)', r.iv.acertei, r.iv.quase, r.iv.errei, ['acertou', 'quase', 'errou']) +
       exRow('Revisão de frases', r.rv.facil + r.rv.dificil, 0, r.rv.errei, ['lembrou', '', 'esqueceu']) +
-      '</div><div class="setrow" style="border:0;padding-bottom:0"><span>Pronúncia</span><b>' + (r.pron != null ? r.pron + ' de 100 em ' + r.pr.n + ' frases' + (r.pa.sem ? ' (' + r.pa.sem + ' sem nota)' : '') : (r.pa.ok + r.pa.no + r.pa.sem) ? 'sem nota em ' + (r.pa.ok + r.pa.no + r.pa.sem) + ' frases (o reconhecimento de fala não respondeu)' : 'sem gravações no período') + '</b></div><div class="setrow" style="border:0;padding-top:0;padding-bottom:0"><span>Fala na seção Praticar</span><b>' + ((r.fa.n + r.fa.q) ? (r.fa.n + r.fa.q) + ' frases faladas' : 'sem dados no período') + '</b></div></div>';
+      noteRow('Pronúncia', r.pron != null ? r.pron + ' de 100' : 'sem nota', r.pron != null ? 'média de ' + r.pr.n + ' frases com nota' + (r.pa.sem ? ' · ' + r.pa.sem + ' sem nota' : '') : (r.pa.ok + r.pa.no + r.pa.sem) ? (r.pa.ok + r.pa.no + r.pa.sem) + ' frases gravadas sem nota: o reconhecimento de fala do aparelho não respondeu' : 'nenhuma gravação no período') +
+      noteRow('Fala na seção Praticar', (r.fa.n + r.fa.q) ? (r.fa.n + r.fa.q) + ' frases' : 'sem dados', (r.fa.n + r.fa.q) ? r.fa.n + ' repetidas ou ditas · ' + r.fa.q + ' perguntas respondidas' : 'nenhuma frase falada no período') +
+      '</div></div>';
     // gramática por regra
     const rules = U.C.rules.map(q => ({ q, g: (s.grammar || {})[q.id] })).filter(z => z.g && (z.g.right + z.g.wrong) > 0)
       .sort((a, b) => (b.g.wrong / (b.g.right + b.g.wrong)) - (a.g.wrong / (a.g.right + a.g.wrong)));
-    h += '<div class="card mt"><h3>Gramática por regra</h3><p class="small muted">Desde o início. As regras com mais erros vêm primeiro.</p>' + (rules.length ? '<div class="stack">' + rules.map(z => {
+    h += '<div class="card mt"><h3>Gramática por regra</h3><p class="small muted">Desde o início. As regras com mais erros vêm primeiro.' + (mine ? ' Toque numa regra para rever a explicação.' : '') + '</p>' + (rules.length ? '<div class="stack">' + rules.map(z => {
       const n = z.g.right + z.g.wrong, pc = Math.round(100 * z.g.right / n);
-      return '<div class="exr"><div class="row"><span class="grow" style="font-weight:700">' + U.esc(z.q.title) + '</span><span class="badge ' + (pc >= 80 ? 'green' : pc >= 60 ? 'blue' : 'amber') + '">' + pc + '%</span></div>' + stackBar(z.g.right, 0, z.g.wrong) + '<div class="small muted">' + z.g.right + ' certos · ' + z.g.wrong + ' erros</div></div>';
+      return '<div class="exr">' + (mine ? '<button class="exbtn" data-a="gorule" data-id="' + z.q.id + '">' : '') + '<div class="row"><span class="grow" style="font-weight:700">' + U.esc(z.q.title) + '</span><span class="badge ' + (pc >= 80 ? 'green' : pc >= 60 ? 'blue' : 'amber') + '">' + pc + '%</span></div>' + stackBar(z.g.right, 0, z.g.wrong) + '<div class="small muted">' + z.g.right + ' certos · ' + z.g.wrong + ' erros</div>' + (mine ? '</button>' : '') + '</div>';
     }).join('') + '</div>' : '<p class="muted">Ainda sem exercícios de gramática.</p>') + '</div>';
     // evolução
     const wk = weeks(s, t, 8), maxMin = Math.max(1, ...wk.map(w => w.r.min));
     h += '<div class="card mt"><h3>Evolução nas últimas 8 semanas</h3><div class="wk head"><span>Semana</span><span>Minutos</span><span>Acertos</span></div>' + wk.map(w => '<div class="wk"><span>' + U.fmtDate(w.start) + '</span><div class="bar" title="' + w.r.min + ' min"><i style="width:' + Math.round(100 * w.r.min / maxMin) + '%"></i></div><b>' + pctTxt(w.r.pct) + '</b></div>').join('') +
-      '<p class="small muted mt">Total: ' + r.lessons + ' lições feitas, ' + r.phrases + ' frases na revisão, ' + r.mastered + ' dominadas.</p></div>';
+      '<div class="stack mt" style="gap:0">' +
+      '<div class="setrow"><span>Lições feitas</span><b>' + r.lessons + '</b></div>' +
+      '<div class="setrow"><span>Frases na revisão</span><b>' + r.phrases + ' · ' + r.mastered + ' dominadas</b></div>' +
+      '<div class="setrow"><span>Palavras do vocabulário</span><b>' + r.words + ' · ' + r.wordsM + ' dominadas</b></div>' + (o.totals || '') +
+      '</div><p class="small muted">' + (mine ? 'Uma frase fica dominada quando você lembra dela em 4 revisões seguidas, espaçadas em 1, 3, 7 e 15 dias, então leva cerca de um mês. Uma palavra fica dominada com 3 acertos seguidos.' : 'Uma frase fica dominada depois de 4 revisões lembradas seguidas, espaçadas em 1, 3, 7 e 15 dias (cerca de um mês). Uma palavra fica dominada com 3 acertos seguidos.') + '</p></div>';
+    return h;
+  }
+
+  function renderStudent(x) {
+    const t = U.today(), s = x.estado, per = T.per;
+    let h = '<div class="shead" style="padding:0 0 8px"><button class="ib" data-a="t-back" aria-label="Voltar para a lista">' + U.ICON.back + '</button></div>' +
+      '<h1 style="margin:0">' + U.esc(x.nome || x.email) + '</h1><div class="row" style="margin:6px 0 4px">' + badge(x.status) + '<span class="small muted" style="overflow-wrap:anywhere">' + U.esc(x.email) + '</span></div>';
+    if (!s) {
+      h += '<p class="muted mt">' + (x.status === 'liberado' ? 'O acesso está liberado, mas a pessoa ainda não entrou no app.' : 'Ainda não há estudo registrado.') + '</p>' + actions(x);
+      return shell(h);
+    }
+    const p = s.profile || {}, r = summary(s, t, per);
+    h += '<p class="small muted">' + ({ b1: 'Básico 1', b2: 'Básico 2', i1: 'Intermediário', a1: 'Avançado', f1: 'Fluente' }[p.level] || 'Básico 1') + ' · trilha ' + (((U.C.tracks || []).find(t => t.id === (p.track || { i1: 'inter', a1: 'avanc', f1: 'flu' }[p.level] || 'base')) || { name: 'Básico' }).name) + ' · meta de ' + (p.goal || 20) + ' min por dia · ' + lastTxt(r.gap) + '</p>' + perSeg();
+    h += detail(s, t, per);
     // avaliação do tutor
     const av = x.avaliacao || {}, cur = (T.aval && T.aval.id === keyOf(x)) ? T.aval : { id: keyOf(x), conceito: av.conceito || '', texto: av.texto || '' };
     T.aval = cur;
@@ -372,5 +395,5 @@ window.Tutor = (function () {
     return out;
   }
 
-  return { init(u) { U = u; }, render, onHash, A, submit, input, reset, summary, reportText, csv, sample, _T: T };
+  return { init(u) { U = u; }, render, detail, studied, onHash, A, submit, input, reset, summary, reportText, csv, sample, _T: T };
 })();

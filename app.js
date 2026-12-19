@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.5';
+const VERSION = '0.6.6';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -988,7 +988,20 @@ function trackChips(cur) {
 }
 const backTo = (href, label) => '<a class="btn ghost" href="#' + href + '" style="padding:0 14px">' + ICON.back + label + '</a>';
 const sumDaysKey = k => Object.values(st.days || {}).reduce((a, d) => { const o = d && d[k]; if (o) Object.keys(o).forEach(f => { a[f] = (a[f] || 0) + o[f]; }); return a; }, {});
-function roundMinutes(R) { const m = Math.round((Date.now() - (R.start || Date.now())) / 60000); addMinutes(Math.max(1, m), false); }
+/* minutos de uma rodada: o total, menos o que já foi contado quando o app foi para o fundo */
+function roundMinutes(R) { const m = Math.max(1, Math.round((Date.now() - (R.start || Date.now())) / 60000)), c = R.cred || 0; addMinutes(Math.max(0, m - c), false); R.cred = Math.max(m, c); }
+function creditNow(o) { if (!o || !o.start) return; const m = Math.floor((Date.now() - o.start) / 60000) - (o.cred || 0); if (m > 0) { addMinutes(m, false); o.cred = (o.cred || 0) + m; } }
+/* quando o app vai para o fundo ou é fechado, guarda os minutos já estudados e salva na hora (sem esperar) */
+function flushStudy() {
+  if (!user || !st) return;
+  if (S && !S.end) creditNow(S);
+  ['vr', 'fa', 'es'].forEach(k => { const R = sub && sub[k]; if (R && R.k > 0 && R.k < R.q.length) creditNow(R); });
+  st.updated = Date.now();
+  try { localStorage.setItem(skey(), JSON.stringify(st)); } catch (e) {}
+  clearTimeout(saveT); Auth.saveState(user.uid, st, user);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushStudy(); });
+window.addEventListener('pagehide', flushStudy);
 /* frases das lições de uma trilha, com quem fala (para a voz certa) */
 function linePool(tk) {
   const out = [];
@@ -1335,29 +1348,16 @@ const PRA = {
 
 /* ---------- progresso ---------- */
 function renderProgress() {
+  /* a mesma visão que o tutor tem da ficha do aluno, calculada com o estado deste aparelho */
   const per = (sub && sub.per) || 7, t = today();
-  const days = []; for (let i = per - 1; i >= 0; i--) days.push(addDays(t, -i));
-  const prev = []; for (let i = 2 * per - 1; i >= per; i--) prev.push(addDays(t, -i));
-  const total = days.reduce((a, d) => a + minutesOn(d), 0), max = Math.max(st.profile.goal, ...days.map(minutesOn));
-  const pron = list => { const s = st.sessions.filter(x => list.includes(x.date) && x.pron != null); return s.length ? Math.round(s.reduce((a, x) => a + x.pron, 0) / s.length) : null; };
-  const pNow = pron(days), pPrev = pron(prev);
-  const seen = C.rules.filter(r => st.grammar[r.id] && st.grammar[r.id].seen).length;
-  const errs = C.rules.filter(r => st.grammar[r.id] && st.grammar[r.id].wrong).sort((a, b) => st.grammar[b.id].wrong - st.grammar[a.id].wrong).slice(0, 3);
   const good = C.rules.filter(r => ruleStatus(r.id) === 'dominada').length, ms = mastered();
-  let h = '<div class="top"><h1 style="margin:0">Progresso</h1></div><div class="seg"><button aria-pressed="' + (per === 7) + '" data-a="per" data-p="7">Semana</button><button aria-pressed="' + (per === 30) + '" data-a="per" data-p="30">Mês</button></div>' +
-    '<div class="cols mt"><div class="fig"><b>' + total + '</b><span>minutos</span></div><div class="fig"><b>' + ms + '</b><span>frases dominadas</span></div><div class="fig"><b>' + streak() + '</b><span>dias seguidos</span></div></div>' +
-    '<div class="card mt"><h3>Minutos por dia</h3><div class="chart" role="img" aria-label="Minutos praticados por dia">' + days.map(d => { const v = minutesOn(d); return '<div class="c" title="' + fmtDate(d) + ': ' + v + ' min"><i class="' + (v === 0 ? 'zero' : metGoal(d) ? 'met' : 'part') + '" style="height:' + Math.max(2, Math.round(100 * v / max)) + '%"></i></div>'; }).join('') + '</div>' +
-    '<div class="clab">' + days.map((d, i) => { const p = d.split('-').map(Number); const wd = new Date(p[0], p[1] - 1, p[2]).getDay(); return '<span>' + (per === 7 ? WD[wd] : (i % 5 === 0 ? p[2] : '')) + '</span>'; }).join('') + '</div><p class="small muted mt">Barra cheia: dia com a meta de ' + st.profile.goal + ' min cumprida.</p></div>' +
-    '<div class="card mt"><h3>Pronúncia</h3>' + (pNow == null ? '<p class="muted">A nota média aparece depois das sessões com gravação.</p>' : '<div class="row"><div class="score" style="margin:0"><b>' + pNow + '</b><span>/ 100</span></div><div class="muted">' + (pPrev == null ? 'nota média do período' : (pNow >= pPrev ? '+' : '') + (pNow - pPrev) + ' em relação ao período anterior') + '</div></div>') + '</div>' +
-    (() => { const sk = k => days.reduce((o, d) => { const x = st.days[d] && st.days[d][k]; if (x) Object.keys(x).forEach(f => { o[f] = (o[f] || 0) + x[f]; }); return o; }, {}); const pv = sk('pv'), es = sk('es'), fa = sk('fa'), ws = Object.values(st.words || {});
-      return '<div class="card mt"><h3>Vocabulário, fala e escuta</h3><div class="setrow"><span>Palavras</span><b>' + ws.filter(w => w.m).length + ' dominadas · ' + ws.filter(w => !w.m).length + ' aprendendo</b></div>' +
-        '<div class="setrow"><span>Acertos de vocabulário no período</span><b>' + ((pv.r || 0) + (pv.w || 0) ? (pv.r || 0) + ' de ' + ((pv.r || 0) + (pv.w || 0)) : 'sem dados') + '</b></div>' +
-        '<div class="setrow"><span>Frases faladas no período</span><b>' + (((fa.n || 0) + (fa.q || 0)) || 'nenhuma') + '</b></div>' +
-        '<div class="setrow"><span>Acertos de escuta no período</span><b>' + ((es.r || 0) + (es.w || 0) ? (es.r || 0) + ' de ' + ((es.r || 0) + (es.w || 0)) : 'sem dados') + '</b></div>' +
-        '<a class="btn ghost full mt" href="#praticar">Ir para Praticar</a></div>'; })() +
-    '<div class="card mt"><h3>Gramática</h3><p>' + seen + ' de ' + C.rules.length + ' regras vistas · ' + good + ' dominadas</p>' + (errs.length ? '<p class="small muted">Mais erros:</p><div class="stack">' + errs.map(r => '<button class="rule" data-a="gorule" data-id="' + r.id + '"><span>' + esc(r.title) + '</span><span class="badge red">' + st.grammar[r.id].wrong + ' erros</span></button>').join('') + '</div>' : '') + '</div>';
+  const seen = C.rules.filter(r => st.grammar[r.id] && st.grammar[r.id].seen).length;
   const av = acc && acc.avaliacao, CN = { atencao: ['Precisa de atenção', 'amber'], bom: ['Bom', 'blue'], otimo: ['Ótimo', 'green'] };
-  if (av && CN[av.conceito]) h += '<div class="card mt"><h3>Avaliação do tutor</h3><div class="row"><span class="badge ' + CN[av.conceito][1] + '">' + CN[av.conceito][0] + '</span><span class="small muted">' + fmtDate(av.data) + '</span></div>' + (av.texto ? '<p class="mt" style="margin-bottom:0">' + esc(av.texto) + '</p>' : '') + '</div>';
+  const aval = av && CN[av.conceito] ? '<div class="card mt"><h3>Avaliação do tutor</h3><div class="row"><span class="badge ' + CN[av.conceito][1] + '">' + CN[av.conceito][0] + '</span><span class="small muted">' + fmtDate(av.data) + '</span></div>' + (av.texto ? '<p class="mt" style="margin-bottom:0">' + esc(av.texto) + '</p>' : '') + '</div>' : '';
+  let h = '<div class="top"><h1 style="margin:0">Progresso</h1></div><div class="seg"><button aria-pressed="' + (per === 7) + '" data-a="per" data-p="7">Semana</button><button aria-pressed="' + (per === 30) + '" data-a="per" data-p="30">Mês</button></div>' +
+    Tutor.detail(st, t, per, { mine: true, after: aval,
+      totals: '<div class="setrow"><span>Regras de gramática</span><b>' + seen + ' de ' + C.rules.length + ' vistas · ' + good + ' dominadas</b></div>' +
+        '<div class="setrow"><span>Sequência</span><b>' + streak() + ' dias seguidos com a meta</b></div>' });
   const lv = st.profile.level;
   h += '<div class="card mt"><h3>Nível: ' + (LEVELS[lv] || 'Básico 1') + '</h3><p class="small" style="margin:0 0 6px">Trilha atual: <b>' + esc(trackById(curTrack()).name) + '</b></p>' + (lv === 'b1' ? '<p class="muted small">Você passa para Básico 2 com 40 frases dominadas e 5 regras dominadas.</p><div class="bar"><i style="width:' + Math.round(50 * Math.min(1, ms / 40) + 50 * Math.min(1, good / 5)) + '%"></i></div>' : '<p class="muted small">Continue praticando para manter o ritmo. Você pode refazer o teste de nível em Ajustes.</p>') + '</div>';
   shell(h);
@@ -1456,8 +1456,8 @@ function finishSession() {
     gs(l.g).seen = true;
   }
   const pron = S.pron.length ? Math.round(S.pron.reduce((a, b) => a + b, 0) / S.pron.length) : null;
+  addMinutes(Math.max(0, mins - (S.cred || 0)), S.kind === 'full');
   if (S.kind !== 'pratica') {
-    addMinutes(mins, S.kind === 'full');
     st.sessions.push({ date: today(), min: mins, newP: newCount, pron, lesson: S.kind === 'full' ? S.lesson.id : null, kind: S.kind });
   }
   if (st.profile.level === 'b1' && mastered() >= 40 && C.rules.filter(r => ruleStatus(r.id) === 'dominada').length >= 5) { st.profile.level = 'b2'; S.levelUp = true; }
@@ -1466,7 +1466,7 @@ function finishSession() {
   route(); scrollTop();
 }
 function exitSession() {
-  if (S && !S.end && S.kind !== 'pratica') { const m = Math.round((Date.now() - S.start) / 60000); if (m > 0) { addMinutes(m, false); save(); } }
+  if (S && !S.end) { const m = Math.round((Date.now() - S.start) / 60000) - (S.cred || 0); if (m > 0) addMinutes(m, false); save(); }
   stopSpeak(); recClear(); S = null; X = null; route(); scrollTop();
 }
 
