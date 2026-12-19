@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.1';
+const VERSION = '0.6.2';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -189,7 +189,7 @@ function pickVoice(sex, who) {
    escolhida em Ajustes, (2) prefere uma voz do próprio aparelho, que respeita a velocidade, e
    (3) fala a frase em pedaços curtos com pausas, que deixam o áudio mais lento em qualquer aparelho. */
 const isNetVoice = v => !!v && (v.localService === false || /-network/i.test((v.name || '') + ' ' + (v.voiceURI || '')));
-function slowRate() { const b = st ? +st.profile.rate || 0.9 : 0.9; return Math.max(0.5, Math.round(b * 0.65 * 100) / 100); }
+function slowRate() { const b = st ? +st.profile.rate || 0.9 : 0.9; return Math.max(0.55, Math.round(b * 0.75 * 100) / 100); }
 function slowChunks(text) {
   const out = [];
   text.split(/(?<=[,;:.!?])\s+/).forEach(part => {
@@ -233,13 +233,17 @@ async function speak(text, o) {
   try { speechSynthesis.cancel(); } catch (e) {}
   const tok = TTS.token, my = ++TTS.seq, live = () => tok === TTS.token && my === TTS.seq;
   if (!o.slow) return speakOne(text, o, pickVoice(o.sex, o.who));
-  const pk = pickSlowVoice(o.sex, o.who), parts = slowChunks(String(text));
+  /* com voz do aparelho, que respeita a velocidade, a frase sai inteira a 75%; só a voz de rede
+     (que ignora a velocidade) é falada em pedaços com pausas curtas */
+  const pk = pickSlowVoice(o.sex, o.who);
+  if (!isNetVoice(pk.v)) return speakOne(text, o, pk);
+  const parts = slowChunks(String(text));
   let ok = true;
   for (let i = 0; i < parts.length; i++) {
     if (!live()) return false;
     ok = (await speakOne(parts[i], o, pk)) && ok;
     if (!live()) return false;
-    if (i < parts.length - 1) await new Promise(r => setTimeout(r, /[,;:.!?]$/.test(parts[i]) ? 450 : 300));
+    if (i < parts.length - 1) await new Promise(r => setTimeout(r, /[,;:.!?]$/.test(parts[i]) ? 300 : 180));
   }
   return ok;
 }
@@ -377,6 +381,77 @@ function judge(target, answer) {
   const score = (nT && nA) ? Math.round(100 * hit / Math.max(nT, nA)) : 0;
   return { score, marks: c.marks, level: score >= 90 ? 'acertei' : score >= 60 ? 'quase' : 'errei' };
 }
+/* Correção pelo sentido, só para respostas digitadas (as faladas seguem estritas).
+   Aceita como certa a frase com o mesmo sentido: sinônimos comuns do trabalho, palavras de
+   cortesia e artigos a mais ou a menos, e outra ordem das palavras. Nesses casos a tela mostra a
+   frase mais recomendada logo abaixo da correção. */
+const SYN = [
+  ['hello', 'hi', 'hey'], ['ok', 'alright', 'sure', 'fine'], ['thanks', 'thank'],
+  ['can', 'could'], ['will', 'gonna', 'shall'], ['want', 'wish'], ['like', 'love'],
+  ['need', 'must'], ['start', 'begin', 'kick'], ['finish', 'end', 'complete', 'wrap', 'conclude'],
+  ['help', 'assist', 'support'], ['buy', 'purchase'], ['get', 'receive', 'obtain'],
+  ['tell', 'inform', 'notify', 'let'], ['problem', 'issue', 'trouble'], ['right', 'correct'],
+  ['fast', 'quick', 'quickly', 'rapidly'], ['soon', 'shortly'], ['maybe', 'perhaps', 'possibly'],
+  ['also', 'too', 'as'], ['big', 'large', 'huge'], ['small', 'little', 'tiny'],
+  ['show', 'present', 'demonstrate'], ['check', 'verify', 'review', 'confirm'], ['fix', 'solve', 'resolve', 'repair'],
+  ['meeting', 'call'], ['email', 'mail', 'message', 'note'], ['boss', 'manager', 'supervisor'],
+  ['job', 'work', 'position', 'role'], ['company', 'firm', 'business'], ['customer', 'client'],
+  ['delivery', 'shipment'], ['deliver', 'ship'], ['send', 'forward', 'email', 'mail'], ['late', 'delayed', 'behind'],
+  ['delay', 'postpone', 'push', 'reschedule'], ['talk', 'speak', 'chat', 'discuss'],
+  ['say', 'tell', 'mention'], ['ask', 'request'], ['answer', 'reply', 'respond'], ['idea', 'suggestion', 'proposal'],
+  ['plan', 'schedule'], ['deadline', 'due'], ['busy', 'occupied'], ['free', 'available'], ['agree', 'accept', 'approve'], ['reject', 'refuse', 'decline'], ['anything', 'something'],
+  ['great', 'good', 'nice', 'excellent', 'perfect'], ['bad', 'poor', 'terrible'], ['important', 'key', 'crucial', 'critical'],
+  ['now', 'currently', 'presently'], ['today', 'tonight'], ['quite', 'pretty', 'fairly', 'rather'],
+  ['understand', 'see', 'follow'], ['think', 'believe', 'guess', 'feel'], ['know', 'aware'],
+  ['go', 'head', 'leave'], ['come', 'arrive', 'reach'], ['make', 'create', 'prepare', 'build'],
+  ['use', 'utilize'], ['try', 'attempt'], ['keep', 'stay', 'remain'], ['look', 'seem', 'appear'],
+  ['team', 'group'], ['office', 'workplace'], ['number', 'figure', 'amount'], ['price', 'cost'],
+  ['report', 'document'], ['file', 'document'], ['about', 'regarding', 'concerning', 'around', 'approximately'],
+  ['because', 'since', 'as'], ['but', 'however', 'though'], ['so', 'therefore'], ['all', 'every', 'everything'],
+  ['wait', 'hold'], ['fine', 'well', 'good'], ['yes', 'yeah', 'yep'], ['no', 'nope']
+];
+/* palavras que mudam pouco o sentido: artigos, cortesia e reforços */
+const SOFT = new Set(['a', 'an', 'the', 'please', 'just', 'really', 'very', 'so', 'well', 'actually', 'kindly', 'quite', 'up', 'out', 'off', 'on', 'over', 'back', 'to', 'of', 'for', 'at', 'in', 'oh', 'um', 'uh', 'then', 'now', 'here', 'there', 'some', 'any']);
+/* negação e números mudam o sentido: precisam bater */
+const HARD = w => /^(not|no|never|nobody|nothing|none)$/.test(w) || /^(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|percent|oclock|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|june|july|august|september|october|november|december)$/.test(w);
+const stem = w => w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w;
+const SYNMAP = {}; SYN.forEach(g => g.forEach(w => { [w, stem(w)].forEach(k => (SYNMAP[k] || (SYNMAP[k] = new Set())).add(g[0])); }));
+const MULTI = [[/\bwould like\b/g, 'want'], [/\bgoing to\b/g, 'will'], [/\bhave to\b/g, 'need'], [/\bhas to\b/g, 'need'], [/\bneed to\b/g, 'need'], [/\bmust\b/g, 'need'],
+  [/\bas soon as possible\b/g, 'soon'], [/\basap\b/g, 'soon'], [/\bright now\b/g, 'now'], [/\bat the moment\b/g, 'now'], [/\bthank you\b/g, 'thanks'],
+  [/\bi am sorry\b/g, 'sorry'], [/\bexcuse me\b/g, 'sorry'], [/\bapologies\b/g, 'sorry'], [/\bno problem\b/g, 'ok'], [/\bof course\b/g, 'sure'],
+  [/\bget in touch\b/g, 'contact'], [/\breach out\b/g, 'contact'], [/\bset up\b/g, 'arrange'], [/\bsort out\b/g, 'fix'], [/\bfind out\b/g, 'know'],
+  [/\bput off\b/g, 'delay'], [/\bcall off\b/g, 'cancel'], [/\bhand in\b/g, 'send'], [/\bcarry out\b/g, 'make'], [/\bgo over\b/g, 'check'], [/\blook at\b/g, 'check'],
+  [/\ba lot of\b/g, 'many'], [/\blots of\b/g, 'many'], [/\bmuch\b/g, 'many'], [/\bplenty of\b/g, 'many'], [/\bkind of\b/g, 'quite'], [/\bsort of\b/g, 'quite']];
+function meaningToks(s) {
+  let t = norm(s).join(' ');
+  MULTI.forEach(([re, to]) => { t = t.replace(re, to); });
+  return t.split(' ').filter(w => w && !SOFT.has(w)).map(w => { const k = SYNMAP[w] || SYNMAP[stem(w)] || SYNMAP[stem(w) + 'e']; return { w: stem(w), keys: k ? [...k] : [stem(w)] }; });
+}
+function meaningScore(target, answer) {
+  const a = meaningToks(target), b = meaningToks(answer || '');
+  if (!a.length || !b.length) return { score: 0, hardOk: false };
+  const used = new Array(b.length).fill(false); let hit = 0, hardOk = true;
+  a.forEach(x => {
+    const j = b.findIndex((y, k) => !used[k] && (y.w === x.w || y.keys.some(q => x.keys.includes(q))));
+    if (j >= 0) { used[j] = true; hit++; } else if (HARD(x.w)) hardOk = false;
+  });
+  b.forEach((y, k) => { if (!used[k] && HARD(y.w)) hardOk = false; });
+  /* quem faz e quem recebe: a resposta não pode trazer pessoas que a frase não tem (I/you trocados) */
+  const PRON = /^(i|you|we|they|he|she|me|us|them|him|her|my|your|our|their|his)$/, tp = norm(target).filter(w => PRON.test(w));
+  norm(answer || '').filter(w => PRON.test(w)).forEach(w => { const i = tp.indexOf(w); if (i < 0) hardOk = false; else tp.splice(i, 1); });
+  const p = hit / b.length, r = hit / a.length;
+  return { score: p + r ? Math.round(100 * 2 * p * r / (p + r)) : 0, hardOk };
+}
+/* resposta digitada: se o sentido bate, conta como certa e mostra a frase recomendada */
+function judgeText(target, answer, spoken) {
+  const j = judge(target, answer);
+  if (spoken || j.level === 'acertei') return j;
+  const m = meaningScore(target, answer);
+  if (m.hardOk && m.score >= 80) return Object.assign(j, { level: 'acertei', alt: true, best: target, meaning: m.score });
+  if (m.hardOk && m.score >= 60 && j.level === 'errei') return Object.assign(j, { level: 'quase', alt: true, best: target, meaning: m.score });
+  return j;
+}
+const altNote = j => j && j.alt ? '<div class="card soft mt"><div class="small muted">' + (j.level === 'acertei' ? 'A sua resposta tem o mesmo sentido. A mais recomendada para a ocasião:' : 'O sentido está perto. A forma mais recomendada para a ocasião:') + '</div><div class="row"><div class="en grow">' + esc(j.best) + '</div><button class="ib" data-a="say" data-t="' + esc(j.best) + '" aria-label="Ouvir">' + ICON.play + '</button></div></div>' : '';
 const LEVEL_TXT = { acertei: 'Acertou!', quase: 'Quase.', errei: 'Errou.' };
 const LEVEL_CLS = { acertei: 'ok', quase: 'mid', errei: 'bad' };
 /* Para "Fale uma frase nova": a resposta é livre, então o app confere se a frase usa a regra da lição. */
@@ -1374,10 +1449,10 @@ function renderSession() {
       h += '<label class="sr" for="ans">Sua frase em inglês</label><textarea class="in mt" id="ans" data-in="ans" placeholder="Escreva aqui em inglês" autocapitalize="sentences">' + esc(sb.ans) + '</textarea>' +
         '<div class="row mt">' + (SR ? '<button class="btn ghost" data-a="iv-speak">' + (sb.listening ? ICON.stop + 'Parar' : ICON.mic + 'Falar') + '</button>' : '') + '<button class="btn grow" data-a="iv-check">Conferir</button></div>';
     } else {
-      const j = sb.judged || (sb.judged = judge(ln.en, sb.ans));
-      h += '<div class="res ' + LEVEL_CLS[j.level] + '" role="status">' + LEVEL_TXT[j.level] + ' <span style="font-weight:500">' + (j.level === 'acertei' ? 'A sua frase bate com a original.' : j.level === 'quase' ? 'Faltaram ou sobraram algumas palavras.' : 'A sua frase ficou longe da original.') + '</span></div>' +
+      const j = sb.judged || (sb.judged = judgeText(ln.en, sb.ans, sb.ans && sb.ans === sb.spoken));
+      h += '<div class="res ' + LEVEL_CLS[j.level] + '" role="status">' + LEVEL_TXT[j.level] + ' <span style="font-weight:500">' + (j.level === 'acertei' ? (j.alt ? 'O sentido está certo.' : 'A sua frase bate com a original.') : j.level === 'quase' ? 'Faltaram ou sobraram algumas palavras.' : 'A sua frase ficou longe da original.') + '</span></div>' +
         '<div class="card mt"><div class="small muted">Você escreveu</div><div class="en">' + esc(sb.ans || '(em branco)') + '</div></div>' +
-        '<div class="card mt"><div class="small muted">A frase certa (o que faltou está sublinhado)</div><p class="mk" style="text-align:left">' + markHtml(j.marks) + '</p><button class="btn ghost" data-a="say" data-t="' + esc(ln.en) + '">' + ICON.play + 'Ouvir</button></div>';
+        (j.alt ? altNote(j) : '<div class="card mt"><div class="small muted">A frase certa (o que faltou está sublinhado)</div><p class="mk" style="text-align:left">' + markHtml(j.marks) + '</p><button class="btn ghost" data-a="say" data-t="' + esc(ln.en) + '">' + ICON.play + 'Ouvir</button></div>');
       foot = '<button class="btn" data-a="iv-res">Continuar</button>';
     }
   } else if (s === 'revisao') {
@@ -1393,10 +1468,10 @@ function renderSession() {
         h += '<label class="sr" for="ans">Sua frase em inglês</label><textarea class="in mt" id="ans" data-in="rvans" placeholder="Escreva aqui em inglês" autocapitalize="sentences">' + esc(sb.ans) + '</textarea>' +
           '<div class="row mt">' + (SR ? '<button class="btn ghost" data-a="rv-speak">' + (sb.listening ? ICON.stop + 'Parar' : ICON.mic + 'Falar') + '</button>' : '') + '<button class="btn grow" data-a="rv-flip">Conferir</button></div>';
       } else {
-        const j = sb.judged || (sb.judged = judge(p.en, sb.ans));
+        const j = sb.judged || (sb.judged = judgeText(p.en, sb.ans, sb.ans && sb.ans === sb.spoken));
         h += '<div class="res ' + LEVEL_CLS[j.level] + '" role="status">' + LEVEL_TXT[j.level] + ' <span style="font-weight:500">' + (j.level === 'acertei' ? 'Esta frase volta mais tarde.' : j.level === 'quase' ? 'Esta frase volta em breve.' : 'Esta frase volta amanhã.') + '</span></div>' +
           '<div class="card mt"><div class="small muted">Você respondeu</div><div class="en">' + esc(sb.ans || '(em branco)') + '</div><p class="mk mt" style="text-align:left">' + markHtml(j.marks) + '</p>' +
-          '<button class="btn ghost" data-a="say" data-t="' + esc(p.en) + '">' + ICON.play + 'Ouvir de novo</button></div>';
+          '<button class="btn ghost" data-a="say" data-t="' + esc(p.en) + '">' + ICON.play + 'Ouvir de novo</button></div>' + altNote(j);
         foot = '<button class="btn" data-a="rv-grade">Continuar</button>';
       }
     }
@@ -1675,33 +1750,33 @@ const A = {
   'iv-speak': async () => {
     const sb = S.sub; if (sb.listening) { pronStop(); return; }
     sb.listening = true; route();
-    try { const r = await listen(); if (r[0]) sb.ans = r[0]; } catch (e) { toast('Não deu para usar o microfone agora. Escreva a frase.'); }
+    try { const r = await listen(); if (r[0]) sb.ans = sb.spoken = r[0]; } catch (e) { toast('Não deu para usar o microfone agora. Escreva a frase.'); }
     sb.listening = false; route();
   },
   'iv-check': () => { const t = $('#ans'); if (t) S.sub.ans = t.value; S.sub.judged = null; S.sub.checked = true; route(); },
   'iv-res': d => {
     const sb = S.sub, i = sb.list[sb.k]; if (!sb.checked) return;
-    const lv = (sb.judged || judge(S.lesson.lines[i].en, sb.ans)).level;
+    const lv = (sb.judged || judgeText(S.lesson.lines[i].en, sb.ans, sb.ans && sb.ans === sb.spoken)).level;
     sb.res[i] = lv; dayCount('iv', lv); save();
-    sb.k++; sb.ans = ''; sb.checked = false; sb.judged = null;
+    sb.k++; sb.ans = ''; sb.spoken = null; sb.checked = false; sb.judged = null;
     if (sb.k >= sb.list.length) nextStep(); else { route(); scrollTop(); setTimeout(() => { const t = $('#ans'); if (t) t.focus(); }, 50); }
   },
   'rv-speak': async () => {
     const sb = S.sub; if (sb.listening) { pronStop(); return; }
     sb.listening = true; route();
-    try { const r = await listen(); if (r[0]) sb.ans = r[0]; else toast('Não ouvi a sua voz. Tente de novo ou escreva.'); } catch (e) { toast('Não deu para usar o microfone agora. Escreva a frase.'); }
+    try { const r = await listen(); if (r[0]) sb.ans = sb.spoken = r[0]; else toast('Não ouvi a sua voz. Tente de novo ou escreva.'); } catch (e) { toast('Não deu para usar o microfone agora. Escreva a frase.'); }
     sb.listening = false; route();
   },
   'rv-flip': () => { const sb = S.sub, t = $('#ans'); if (t) sb.ans = t.value; sb.judged = null; sb.flip = true; route(); speak(st.phrases[sb.q[sb.k]].en); },
   'rv-grade': d => {
     const sb = S.sub; if (!sb.flip) return;
-    const lv = (sb.judged || judge(st.phrases[sb.q[sb.k]].en, sb.ans)).level;
+    const lv = (sb.judged || judgeText(st.phrases[sb.q[sb.k]].en, sb.ans, sb.ans && sb.ans === sb.spoken)).level;
     const v = lv === 'acertei' ? 'facil' : lv === 'quase' ? 'dificil' : 'errei';
     dayCount('rv', v);
     if (S.kind !== 'pratica') { grade(sb.q[sb.k], v); save(); }
     else if (v === 'errei') { const p = st.phrases[sb.q[sb.k]]; if (p) { p.box = 0; p.due = addDays(today(), 1); save(); } }
     else save();
-    sb.k++; sb.flip = false; sb.heard = null; sb.ans = ''; sb.judged = null;
+    sb.k++; sb.flip = false; sb.heard = null; sb.ans = ''; sb.spoken = null; sb.judged = null;
     if (sb.k >= sb.q.length) nextStep(); else route();
   },
   pf: d => { sub = Object.assign(sub || {}, { f: d.f }); route(); },
