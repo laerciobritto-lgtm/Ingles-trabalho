@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -155,7 +155,7 @@ function streak() {
 const minutesOn = d => (st.days[d] ? st.days[d].min : 0);
 
 /* ---------- voz: áudio pelo sintetizador do aparelho ---------- */
-const TTS = { ok: 'speechSynthesis' in window, voices: [], token: 0 };
+const TTS = { ok: 'speechSynthesis' in window, voices: [], token: 0, seq: 0 };
 function loadVoices() { try { TTS.voices = speechSynthesis.getVoices() || []; } catch (e) {} }
 if (TTS.ok) { loadVoices(); try { speechSynthesis.onvoiceschanged = loadVoices; } catch (e) {} }
 function voicesFor() {
@@ -184,21 +184,64 @@ function pickVoice(sex, who) {
   const unknown = vs.find(v => !voiceSex(v)), v = unknown || vs[0], vsx = voiceSex(v) || 'f';
   return { v, pitch: sex === vsx ? 1 : sex === 'm' ? 0.75 : 1.3 };
 }
-function speak(text, o) {
-  o = o || {};
+/* "Mais devagar": o Chrome do Android ignora a velocidade nas vozes de rede, e a diferença entre
+   0,8 e 0,7 quase não se ouve. Por isso o modo devagar (1) reduz bem a velocidade em relação à
+   escolhida em Ajustes, (2) prefere uma voz do próprio aparelho, que respeita a velocidade, e
+   (3) fala a frase em pedaços curtos com pausas, que deixam o áudio mais lento em qualquer aparelho. */
+const isNetVoice = v => !!v && (v.localService === false || /-network/i.test((v.name || '') + ' ' + (v.voiceURI || '')));
+function slowRate() { const b = st ? +st.profile.rate || 0.9 : 0.9; return Math.max(0.5, Math.round(b * 0.65 * 100) / 100); }
+function slowChunks(text) {
+  const out = [];
+  text.split(/(?<=[,;:.!?])\s+/).forEach(part => {
+    const w = part.split(/\s+/).filter(Boolean);
+    let i = 0;
+    while (i < w.length) { const n = w.length - i === 4 ? 4 : Math.min(3, w.length - i); out.push(w.slice(i, i + n).join(' ')); i += n; }
+  });
+  /* uma palavra sozinha vai junto com o pedaço anterior, para não soar picado demais */
+  return out.reduce((a, c) => { if (a.length && !c.includes(' ') && !/[,;:.!?]$/.test(a[a.length - 1])) a[a.length - 1] += ' ' + c; else a.push(c); return a; }, []);
+}
+function speakOne(text, o, pk) {
   return new Promise(res => {
-    if (!TTS.ok) { res(false); return; }
     try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text), pk = pickVoice(o.sex, o.who), v = pk.v;
+      const u = new SpeechSynthesisUtterance(text), v = pk.v;
       if (v) u.voice = v;
       u.lang = v ? v.lang : (st ? st.profile.accent : 'en-US');
-      u.rate = o.slow ? 0.7 : (st ? st.profile.rate : 0.9);
+      u.rate = o.slow ? slowRate() : (st ? st.profile.rate : 0.9);
       u.pitch = pk.pitch;
-      u.onend = () => res(true); u.onerror = () => res(false);
+      let done = false; const fin = ok => { if (!done) { done = true; res(ok); } };
+      u.onend = () => fin(true); u.onerror = () => fin(false);
+      /* alguns Androids não avisam o fim: segura o tempo máximo pelo tamanho da frase */
+      setTimeout(() => fin(true), 4000 + text.length * 220);
       speechSynthesis.speak(u);
     } catch (e) { res(false); }
   });
+}
+function pickSlowVoice(sex, who) {
+  const pk = pickVoice(sex, who);
+  if (!isNetVoice(pk.v)) return pk;
+  const local = voicesFor().filter(v => !isNetVoice(v));
+  if (!local.length) return pk;
+  const want = sex || voiceSex(pk.v);
+  const same = want ? local.find(v => voiceSex(v) === want) : local[0];
+  if (same) return { v: same, pitch: 1 };
+  const v = local.find(x => !voiceSex(x)) || local[0], vsx = voiceSex(v) || 'f';
+  return { v, pitch: !want || want === vsx ? 1 : want === 'm' ? 0.75 : 1.3 };
+}
+async function speak(text, o) {
+  o = o || {};
+  if (!TTS.ok) return false;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  const tok = TTS.token, my = ++TTS.seq, live = () => tok === TTS.token && my === TTS.seq;
+  if (!o.slow) return speakOne(text, o, pickVoice(o.sex, o.who));
+  const pk = pickSlowVoice(o.sex, o.who), parts = slowChunks(String(text));
+  let ok = true;
+  for (let i = 0; i < parts.length; i++) {
+    if (!live()) return false;
+    ok = (await speakOne(parts[i], o, pk)) && ok;
+    if (!live()) return false;
+    if (i < parts.length - 1) await new Promise(r => setTimeout(r, /[,;:.!?]$/.test(parts[i]) ? 450 : 300));
+  }
+  return ok;
 }
 function stopSpeak() { TTS.token++; try { if (TTS.ok) speechSynthesis.cancel(); } catch (e) {} }
 
@@ -1311,7 +1354,7 @@ function renderSession() {
   } else if (s === 'repetir') {
     const i = sb.list[sb.k], ln = l.lines[i];
     h += '<h1 class="step-title">Repita junto</h1><p class="muted">Frase ' + (sb.k + 1) + ' de ' + sb.list.length + '. Ouça, depois grave a sua voz. A gravação é apagada quando você passa para a próxima.</p>' +
-      '<div class="card"><p class="big">' + esc(ln.en) + '</p><p class="muted">' + esc(ln.pt) + '</p><div class="row"><button class="btn soft" data-a="say" data-t="' + esc(ln.en) + '">' + ICON.play + 'Ouvir</button><button class="btn ghost" data-a="say" data-t="' + esc(ln.en) + '" data-slow="1">' + ICON.slow + 'Devagar</button></div></div>' +
+      '<div class="card"><p class="big">' + esc(ln.en) + '</p><p class="muted">' + esc(ln.pt) + '</p><div class="row"><button class="btn soft" data-a="rep-say" data-i="' + i + '">' + ICON.play + 'Ouvir</button><button class="btn ghost" data-a="rep-say" data-i="' + i + '" data-slow="1">' + ICON.slow + 'Mais devagar</button></div></div>' +
       pronBlock(ln.en, sb.P, 'rep');
     foot = '<button class="btn" data-a="rep-next">' + (sb.k + 1 < sb.list.length ? 'Próxima frase' : 'Continuar') + '</button>';
   } else if (s === 'gramatica') {
@@ -1549,6 +1592,7 @@ const A = {
   'tr-conv-clear': () => { TR.conv = []; route(); },
   dlg: d => closeDlg(+d.v),
   say: d => speak(d.t, { slow: d.slow === '1' }),
+  'rep-say': d => { const ln = S && S.lesson.lines[+d.i]; if (ln) speak(ln.en, { slow: d.slow === '1', who: ln.s, sex: (S.lesson.voices || {})[ln.s] }); },
   authmode: d => { authMode = d.m; authErr = ''; renderAuth(); },
   privacy: () => dialog('Política de privacidade', '<p class="small">Versão de teste. O app guarda o seu nome, e-mail, forma de entrada e o seu progresso de estudo (frases, acertos, minutos e preferências) para mostrar a sua evolução em qualquer aparelho.</p><p class="small">O tutor do seu grupo vê esses resultados (dias de estudo, minutos, acertos e erros, nota de pronúncia) para acompanhar a turma, e pode deixar uma avaliação para você.</p><p class="small">As gravações da sua voz não são guardadas: ficam só no celular durante o exercício e são apagadas quando você passa para a próxima frase. Para dar a nota de pronúncia, o reconhecimento de fala do navegador pode enviar o áudio ao serviço do próprio navegador (no Android, o do Google).</p><p class="small">Você pode excluir a sua conta e todos os dados em Ajustes, a qualquer momento.</p>', [{ t: 'Fechar' }]),
   google: async () => {
