@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.4';
+const VERSION = '0.6.5';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -165,7 +165,11 @@ function voicesFor() {
   /* vozes mais naturais primeiro: as neurais (Natural, Online, Premium, Enhanced, de rede no Android),
      depois as do Google, depois as do próprio sistema */
   const q = v => { const n = v.name + ' ' + (v.voiceURI || ''); return /natural|neural|online|premium|enhanced|wavenet|studio|-network/i.test(n) ? 2 : /google/i.test(n) ? 1 : 0; };
-  return (same.length ? same : en).slice().sort((a, b) => q(b) - q(a));
+  /* o teste silencioso das vozes (calVoices) vale mais que o nome: voz muda fica de fora,
+     voz que respeita a velocidade vem antes da que ignora */
+  const c = v => { const r = TTS.cal[vkey(v)]; return !r ? (isNetVoice(v) ? 0 : -2) : r.ok === false ? -100 : r.rate ? 4 : -1; };
+  const list = (same.length ? same : en).filter(v => c(v) > -100);
+  return (list.length ? list : (same.length ? same : en)).slice().sort((a, b) => (c(b) + q(b)) - (c(a) + q(a)));
 }
 /* Gênero de uma voz do aparelho, pelo nome dela. Os navegadores não informam o gênero, então
    o app reconhece os nomes mais comuns (Windows, Mac, iPhone, Chrome e as vozes do Google no Android).
@@ -184,9 +188,86 @@ function pickVoice(sex, who) {
   const unknown = vs.find(v => !voiceSex(v)), v = unknown || vs[0], vsx = voiceSex(v) || 'f';
   return { v, pitch: sex === vsx ? 1 : sex === 'm' ? 0.75 : 1.3 };
 }
-/* "Mais devagar": 75% da velocidade escolhida em Ajustes, com a frase em pedaços e pausas curtas. */
+/* ---------- velocidade: um só cálculo para o app todo ----------
+   Ajustes guarda a velocidade (Devagar 0,75 · Normal 0,9 · Natural 1,1). "Mais devagar" é 75% dela.
+   No Android, as vozes que vêm da internet ignoram a velocidade. Por isso o app testa as vozes em
+   silêncio (volume zero) no primeiro toque: mede quanto uma frase demora em velocidade 1 e 0,6.
+   Se a duração muda, a voz respeita a velocidade e passa a ser a preferida. Se nenhuma respeita,
+   o "Mais devagar" fala em pedaços com pausas, e Ajustes explica como baixar a voz no celular. */
+const RATES = [[0.75, 'Devagar'], [0.9, 'Normal'], [1.1, 'Natural']];
+const vkey = v => v ? (v.voiceURI || v.name) : '';
 const isNetVoice = v => !!v && (v.localService === false || /-network/i.test((v.name || '') + ' ' + (v.voiceURI || '')));
-function slowRate() { const b = st ? +st.profile.rate || 0.9 : 0.9; return Math.max(0.55, Math.round(b * 0.75 * 100) / 100); }
+TTS.cal = (() => { try { return JSON.parse(localStorage.getItem('tts-cal') || '{}'); } catch (e) { return {}; } })();
+const baseRate = () => { const r = st ? +st.profile.rate : 0.9; return r > 0.4 && r < 2 ? r : 0.9; };
+function rateFor(slow) { return Math.round(baseRate() * (slow ? 0.75 : 1) * 100) / 100; }
+const slowRate = () => rateFor(true);
+/* true, false ou null (ainda não testada) */
+const voiceRateOk = v => { const r = TTS.cal[vkey(v)]; return r && r.ok !== false ? !!r.rate : null; };
+let calBusy = false;
+function measureVoice(v, rate) {
+  return new Promise(res => {
+    try {
+      const u = new SpeechSynthesisUtterance('one two three four five six seven eight');
+      u.voice = v; u.lang = v.lang; u.rate = rate; u.volume = 0; TTS.keep.push(u);
+      let t0 = 0, done = false, timer = 0; const fin = d => { if (!done) { done = true; clearTimeout(timer); TTS.keep = TTS.keep.filter(x => x !== u); res(d); } };
+      u.onstart = () => { t0 = Date.now(); };
+      u.onend = () => fin(t0 ? Date.now() - t0 : -1); u.onerror = () => fin(-1);
+      /* sem resposta em 9 segundos: para só esta medição */
+      timer = setTimeout(() => { if (!done) { try { speechSynthesis.cancel(); } catch (e) {} fin(-1); } }, 9000);
+      speechSynthesis.speak(u);
+    } catch (e) { res(-1); }
+  });
+}
+/* testa as vozes ainda não testadas, uma de cada vez; para se o aluno pedir um áudio */
+async function calVoices(force) {
+  if (!TTS.ok || calBusy) return;
+  if (force) TTS.cal = {};
+  const en = TTS.voices.filter(v => /^en[-_]/i.test(v.lang)), acc = (st ? st.profile.accent : 'en-US').toLowerCase();
+  /* no máximo quatro vozes: a melhor feminina e a melhor masculina, da internet e do aparelho */
+  const same = en.filter(v => v.lang.replace('_', '-').toLowerCase() === acc), pool = same.length ? same : en, pick = [];
+  ['f', 'm', ''].forEach(sx => [true, false].forEach(net => { const v = pool.find(x => (sx ? voiceSex(x) === sx : true) && isNetVoice(x) === net && !pick.includes(x)); if (v && pick.length < 4) pick.push(v); }));
+  const todo = pick.filter(v => !TTS.cal[vkey(v)]);
+  if (!todo.length) return;
+  calBusy = true; const seq = TTS.seq; ttsLog('testando ' + todo.length + ' vozes em silêncio');
+  for (const v of todo) {
+    if (TTS.seq !== seq) break;
+    const d1 = await measureVoice(v, 1); if (TTS.seq !== seq) break;
+    if (d1 < 500) { TTS.cal[vkey(v)] = { ok: false }; ttsLog('voz ' + vkey(v) + ': não tocou'); continue; }
+    const d6 = await measureVoice(v, 0.6); if (TTS.seq !== seq) break;
+    TTS.cal[vkey(v)] = { ok: true, rate: d6 > d1 * 1.25, d1, d6 };
+    ttsLog('voz ' + vkey(v) + ': ' + (d6 > d1 * 1.25 ? 'muda a velocidade' : 'ignora a velocidade') + ' (' + d1 + ' e ' + d6 + ' ms)');
+  }
+  calBusy = false;
+  try { localStorage.setItem('tts-cal', JSON.stringify(TTS.cal)); } catch (e) {}
+  if (tab === 'ajustes') route();
+}
+/* no primeiro toque na tela (o celular só deixa falar depois de um toque) */
+document.addEventListener('pointerdown', function first() { document.removeEventListener('pointerdown', first); setTimeout(() => calVoices(), 1500); }, { once: true });
+/* Fala uma frase. Responde 'ok', 'parado' ou 'falhou'. Guarda a fala em TTS.keep até o fim, porque
+   no Android uma fala sem referência pode ser descartada antes de tocar. TTS.log guarda o que o
+   aparelho respondeu, para o teste de áudio em Ajustes. */
+TTS.keep = TTS.keep || []; TTS.log = TTS.log || [];
+function ttsLog(m) { TTS.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (TTS.log.length > 30) TTS.log.shift(); }
+function speakOne(text, o, pk) {
+  return new Promise(res => {
+    try {
+      const u = new SpeechSynthesisUtterance(text), v = pk.v;
+      if (v) u.voice = v;
+      u.lang = v ? v.lang : (st ? st.profile.accent : 'en-US');
+      u.rate = rateFor(o.slow);
+      u.pitch = pk.pitch;
+      TTS.keep.push(u);
+      let done = false; const fin = r => { if (!done) { done = true; TTS.keep = TTS.keep.filter(x => x !== u); res(r); } };
+      u.onstart = () => ttsLog('começou: ' + text.slice(0, 30));
+      u.onend = () => { ttsLog('terminou'); fin('ok'); };
+      u.onerror = e => { ttsLog('erro: ' + ((e && e.error) || '?')); fin(e && /interrupted|canceled/.test(e.error) ? 'parado' : 'falhou'); };
+      const timer = setTimeout(() => fin('ok'), 4000 + text.length * 220); u.addEventListener && 0;
+      ttsLog('falar ' + (o.slow ? 'devagar ' : '') + 'velocidade ' + u.rate + ' voz ' + (v ? vkey(v) : 'padrão'));
+      try { speechSynthesis.resume(); } catch (e) {}
+      speechSynthesis.speak(u);
+    } catch (e) { ttsLog('erro ao falar: ' + e.message); res('falhou'); }
+  });
+}
 function slowChunks(text) {
   const out = [];
   text.split(/(?<=[,;:.!?])\s+/).forEach(part => {
@@ -197,45 +278,19 @@ function slowChunks(text) {
   /* uma palavra sozinha vai junto com o pedaço anterior, para não soar picado demais */
   return out.reduce((a, c) => { if (a.length && !c.includes(' ') && !/[,;:.!?]$/.test(a[a.length - 1])) a[a.length - 1] += ' ' + c; else a.push(c); return a; }, []);
 }
-/* Fala uma frase. Responde 'ok' ou 'falhou'. Guarda a fala em TTS.keep até o fim, porque no
-   Android uma fala sem referência pode ser descartada antes de tocar. TTS.log guarda o que o
-   aparelho respondeu, para o teste de áudio em Ajustes. */
-TTS.keep = []; TTS.log = [];
-function ttsLog(m) { TTS.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (TTS.log.length > 30) TTS.log.shift(); }
-function speakOne(text, o, pk) {
-  return new Promise(res => {
-    try {
-      const u = new SpeechSynthesisUtterance(text), v = pk.v;
-      if (v) u.voice = v;
-      u.lang = v ? v.lang : (st ? st.profile.accent : 'en-US');
-      u.rate = o.slow ? slowRate() : (st ? st.profile.rate : 0.9);
-      u.pitch = pk.pitch;
-      TTS.keep.push(u);
-      let done = false; const fin = r => { if (!done) { done = true; TTS.keep = TTS.keep.filter(x => x !== u); res(r); } };
-      u.onstart = () => ttsLog('começou: ' + text.slice(0, 30));
-      u.onend = () => { ttsLog('terminou'); fin('ok'); };
-      u.onerror = e => { ttsLog('erro: ' + ((e && e.error) || '?')); fin(e && /interrupted|canceled/.test(e.error) ? 'parado' : 'falhou'); };
-      /* alguns Androids não avisam o fim: segura o tempo máximo pelo tamanho da frase */
-      setTimeout(() => fin('ok'), 4000 + text.length * 220);
-      ttsLog('falar ' + (o.slow ? 'devagar ' : '') + 'velocidade ' + u.rate + ' voz ' + (v ? (v.voiceURI || v.name) : 'padrão'));
-      try { speechSynthesis.resume(); } catch (e) {}
-      speechSynthesis.speak(u);
-    } catch (e) { ttsLog('erro ao falar: ' + e.message); res('falhou'); }
-  });
-}
-/* "Mais devagar" usa a mesma voz e o mesmo caminho do Ouvir (que funciona em todos os aparelhos),
-   só com velocidade de 75% e a frase em pedaços com pausas curtas, que deixam o áudio mais lento
-   mesmo quando a voz ignora a velocidade. */
+let calLater = null;
+function calSoon() { clearTimeout(calLater); calLater = setTimeout(() => { let b = false; try { b = speechSynthesis.speaking || speechSynthesis.pending; } catch (e) {} if (!b) calVoices(); else calSoon(); }, 4000); }
 async function speak(text, o) {
   o = o || {};
   if (!TTS.ok) return false;
-  /* parar um áudio e começar outro no mesmo instante faz o Android ignorar o novo: só para se
-     houver algo tocando, e espera um instante antes de começar */
-  let busy = false; try { busy = speechSynthesis.speaking || speechSynthesis.pending; } catch (e) {}
+  calSoon();
   const tok = TTS.token, my = ++TTS.seq, live = () => tok === TTS.token && my === TTS.seq;
+  /* parar um áudio e começar outro no mesmo instante faz o Android ignorar o novo */
+  let busy = calBusy; try { busy = busy || speechSynthesis.speaking || speechSynthesis.pending; } catch (e) {}
   if (busy) { try { speechSynthesis.cancel(); } catch (e) {} await new Promise(r => setTimeout(r, 150)); if (!live()) return false; }
   const pk = pickVoice(o.sex, o.who);
-  if (!o.slow) return (await speakOne(text, o, pk)) === 'ok';
+  /* frase inteira quando a voz respeita a velocidade; em pedaços com pausas quando ignora */
+  if (!o.slow || voiceRateOk(pk.v) === true) return (await speakOne(text, o, pk)) === 'ok';
   const parts = slowChunks(String(text));
   let ok = true;
   for (let i = 0; i < parts.length; i++) {
@@ -575,6 +630,9 @@ async function openAccount(u) {
   const remote = await Auth.loadState(u.uid);
   if (remote && (!st || (remote.updated || 0) > (st.updated || 0))) { const b = blank(); remote.profile = Object.assign(b.profile, remote.profile || {}); st = Object.assign(b, remote); }
   if (!st) st = blank();
+  fixWords();
+  /* velocidades antigas (0,8 e 1) passam para as novas opções */
+  if (+st.profile.rate === 0.8) st.profile.rate = 0.75; else if (+st.profile.rate === 1) st.profile.rate = 1.1;
   if (!st.profile.onboarded) OB = newOB();
   save(); if (role === 'tutor' && !asStudent) return; route();
 }
@@ -986,16 +1044,25 @@ const groupById = id => wordGroups().find(g => g.id === id);
 const wordById = id => { for (const g of wordGroups()) { const w = g.words.find(x => x.id === id); if (w) return w; } return null; };
 const WS = { nova: ['Nova', ''], aprendendo: ['Aprendendo', 'amber'], dominada: ['Dominada', 'green'] };
 const wordStatus = id => { const w = st.words[id]; return !w ? 'nova' : w.m ? 'dominada' : 'aprendendo'; };
+const wordSteps = id => { const w = st.words[id]; return w ? (w.m ? WORD_MASTER : Math.min(WORD_MASTER, w.box || 0)) : 0; };
+const stepDots = n => '<span class="dots" aria-label="' + n + ' de ' + WORD_MASTER + ' acertos seguidos">' + Array.from({ length: WORD_MASTER }, (_, i) => '<i class="' + (i < n ? 'on' : '') + '"></i>').join('') + '</span>';
+/* as palavras que já tinham 3 acertos seguidos pela regra antiga passam a contar como dominadas */
+function fixWords() { Object.values((st && st.words) || {}).forEach(w => { if (!w.m && (w.box || 0) >= WORD_MASTER) { w.m = true; w.due = '9999-12-31'; } }); }
+/* Uma palavra fica dominada com 3 acertos seguidos (box conta os acertos desde o último erro).
+   Um erro zera a sequência. A palavra que ainda não está dominada volta em 1, 3 e 7 dias. */
+const WORD_MASTER = 3;
 function gradeWord(id, ok) {
   const w = st.words[id] || (st.words[id] = { r: 0, w: 0, box: 0, due: today() });
-  if (ok) { w.r++; if (w.box >= 3) { w.m = true; w.due = '9999-12-31'; } else { w.box++; w.due = addDays(today(), INTERVALS[w.box]); } }
+  if (ok) { w.r++; w.box = Math.min(WORD_MASTER, (w.box || 0) + 1); if (w.box >= WORD_MASTER) { w.m = true; w.due = '9999-12-31'; } else w.due = addDays(today(), INTERVALS[w.box - 1]); }
   else { w.w++; w.box = 0; w.m = false; w.due = addDays(today(), 1); }
   dayCount('pv', ok ? 'r' : 'w');
 }
 function wordRound(g) {
   const t = today(), w = id => st.words[id], open = g.words.filter(x => !(w(x.id) && w(x.id).m));
-  const due = shuffle(open.filter(x => w(x.id) && w(x.id).due <= t)), fresh = open.filter(x => !w(x.id)), later = shuffle(open.filter(x => w(x.id) && w(x.id).due > t));
-  let pick = due.concat(fresh, later).slice(0, 10);
+  /* primeiro as que vencem hoje, depois as que já estão a caminho (para chegar a dominadas), depois as novas */
+  const due = shuffle(open.filter(x => w(x.id) && w(x.id).due <= t)), going = shuffle(open.filter(x => w(x.id) && w(x.id).due > t && w(x.id).box > 0)),
+    fresh = open.filter(x => !w(x.id)), later = shuffle(open.filter(x => w(x.id) && w(x.id).due > t && !(w(x.id).box > 0)));
+  let pick = due.concat(going, fresh, later).slice(0, 10);
   if (pick.length < 5) pick = pick.concat(shuffle(g.words.filter(x => !pick.includes(x)))).slice(0, Math.min(10, g.words.length));
   const all = wordGroups().flatMap(x => x.words);
   return shuffle(pick).map((x, k) => {
@@ -1012,7 +1079,7 @@ function renderVocab() {
   const ws = Object.values(st.words || {}), wt = wordGroups().reduce((a, g) => a + g.words.length, 0);
   const gRow = g => {
     const m = g.words.filter(w => wordStatus(w.id) === 'dominada').length, a = g.words.filter(w => wordStatus(w.id) === 'aprendendo').length;
-    return '<button class="rule" data-a="vg-open" data-id="' + g.id + '"><span class="rt"><span>' + esc(g.name) + '</span><span class="rm"><span>' + esc(g.desc) + '</span></span><span class="rm"><span class="badge ' + (m === g.words.length ? 'green' : m || a ? 'blue' : '') + '">' + m + ' de ' + g.words.length + ' dominadas</span></span></span>' + ICON.next.replace('<svg', '<svg width="22" height="22"') + '</button>';
+    return '<button class="rule" data-a="vg-open" data-id="' + g.id + '"><span class="rt"><span>' + esc(g.name) + '</span><span class="rm"><span>' + esc(g.desc) + '</span></span><span class="rm"><span class="badge ' + (m === g.words.length ? 'green' : m || a ? 'blue' : '') + '">' + m + ' de ' + g.words.length + ' dominadas</span>' + (a ? '<span>' + a + ' a caminho</span>' : '') + '</span><span class="bar" style="margin-top:2px"><i style="width:' + Math.round(100 * g.words.reduce((t, w) => t + wordSteps(w.id), 0) / (g.words.length * WORD_MASTER)) + '%"></i></span></span>' + ICON.next.replace('<svg', '<svg width="22" height="22"') + '</button>';
   };
   const due = ws.filter(w => !w.m && w.due <= today()).length;
   let h = '<div class="top">' + backTo('praticar', 'Praticar') + '</div><h1>Vocabulário</h1><p class="muted">Palavras e expressões do trabalho. Cada rodada tem 10 palavras, com áudio e um exemplo. As que você erra voltam no dia seguinte.</p>' +
@@ -1028,7 +1095,7 @@ function renderWordGroup(g) {
   let h = '<div class="top"><button class="btn ghost" data-a="vg-back" style="padding:0 14px">' + ICON.back + 'Vocabulário</button></div><h1>' + esc(g.name) + '</h1><p class="muted">' + esc(g.desc) + '</p>' +
     '<button class="btn full" data-a="vr-start" data-id="' + g.id + '">Praticar 10 palavras</button>' +
     '<label class="search mt">' + ICON.search + '<input type="search" placeholder="Buscar uma palavra" value="' + esc(sub.q || '') + '" data-in="q" aria-label="Buscar uma palavra"></label><div class="list mt">';
-  h += list.map(w => { const s = WS[wordStatus(w.id)]; return '<div class="item"><div><div class="en">' + esc(w.en) + '</div><div class="pt">' + esc(w.pt) + '</div>' + (w.ex ? '<div class="small muted mt">' + esc(w.ex) + '</div>' : '') + '<div class="row" style="margin-top:8px"><span class="badge ' + s[1] + '">' + s[0] + '</span></div></div><div class="acts" style="flex-direction:column"><button class="ib" data-a="say" data-t="' + esc(w.en) + '" aria-label="Ouvir a palavra">' + ICON.play + '</button>' + (w.ex ? '<button class="ib" data-a="say" data-t="' + esc(w.ex) + '" aria-label="Ouvir o exemplo" title="Ouvir o exemplo">' + ICON.ear + '</button>' : '') + '</div></div>'; }).join('') || '<p class="muted">Nenhuma palavra encontrada.</p>';
+  h += list.map(w => { const s = WS[wordStatus(w.id)]; return '<div class="item"><div><div class="en">' + esc(w.en) + '</div><div class="pt">' + esc(w.pt) + '</div>' + (w.ex ? '<div class="small muted mt">' + esc(w.ex) + '</div>' : '') + '<div class="row" style="margin-top:8px"><span class="badge ' + s[1] + '">' + s[0] + '</span>' + (wordStatus(w.id) === 'aprendendo' ? stepDots(wordSteps(w.id)) + '<span class="small muted">' + wordSteps(w.id) + ' de ' + WORD_MASTER + ' acertos seguidos</span>' : '') + '</div></div><div class="acts" style="flex-direction:column"><button class="ib" data-a="say" data-t="' + esc(w.en) + '" aria-label="Ouvir a palavra">' + ICON.play + '</button>' + (w.ex ? '<button class="ib" data-a="say" data-t="' + esc(w.ex) + '" aria-label="Ouvir o exemplo" title="Ouvir o exemplo">' + ICON.ear + '</button>' : '') + '</div></div>'; }).join('') || '<p class="muted">Nenhuma palavra encontrada.</p>';
   shell(h + '</div>');
 }
 function startWords(q, title, gid) {
@@ -1039,8 +1106,8 @@ function startWords(q, title, gid) {
 function renderWordRound(R) {
   let h = '<div class="top"><button class="btn ghost" data-a="vr-exit" style="padding:0 14px">' + ICON.back + 'Sair</button><span class="muted small">' + Math.min(R.k + 1, R.q.length) + ' de ' + R.q.length + '</span></div><p class="muted small">' + esc(R.title) + '</p>';
   if (R.k >= R.q.length) {
-    h += '<h1>Rodada concluída</h1><p style="font-size:20px">Você acertou <b>' + R.right + ' de ' + R.q.length + '</b>.</p>' + (R.right < R.q.length ? '<p class="muted">As palavras que você errou voltam amanhã.</p>' : '') +
-      '<div class="list mt">' + R.q.map((q, i) => '<div class="item"><div><div class="en">' + esc(q.w.en) + '</div><div class="pt">' + esc(q.w.pt) + '</div></div><div class="acts"><span class="badge ' + (R.res[i] ? 'green' : 'red') + '">' + (R.res[i] ? 'Certo' : 'Errou') + '</span><button class="ib" data-a="say" data-t="' + esc(q.w.en) + '" aria-label="Ouvir">' + ICON.play + '</button></div></div>').join('') + '</div>' +
+    h += '<h1>Rodada concluída</h1><p style="font-size:20px">Você acertou <b>' + R.right + ' de ' + R.q.length + '</b>.</p>' + '<p class="muted">Cada palavra fica dominada com ' + WORD_MASTER + ' acertos seguidos. ' + (R.right < R.q.length ? 'As que você errou começam de novo e voltam amanhã.' : '') + '</p>' + (R.q.filter(q => wordStatus(q.w.id) === 'dominada').length ? '<div class="res ok" role="status">' + R.q.filter(q => wordStatus(q.w.id) === 'dominada').length + ' palavras desta rodada já estão dominadas.</div>' : '') +
+      '<div class="list mt">' + R.q.map((q, i) => '<div class="item"><div><div class="en">' + esc(q.w.en) + '</div><div class="pt">' + esc(q.w.pt) + '</div></div><div class="acts">' + (wordStatus(q.w.id) === 'dominada' ? '<span class="badge green">Dominada</span>' : stepDots(wordSteps(q.w.id))) + '<span class="badge ' + (R.res[i] ? 'green' : 'red') + '">' + (R.res[i] ? 'Certo' : 'Errou') + '</span><button class="ib" data-a="say" data-t="' + esc(q.w.en) + '" aria-label="Ouvir">' + ICON.play + '</button></div></div>').join('') + '</div>' +
       (R.gid ? '<button class="btn full mt" data-a="vr-start" data-id="' + R.gid + '">Mais 10 palavras</button>' : '') + '<button class="btn ghost full mt" data-a="vr-exit">Voltar para Vocabulário</button>';
     return shell(h);
   }
@@ -1297,6 +1364,20 @@ function renderProgress() {
 }
 
 /* ---------- ajustes ---------- */
+/* o que o app sabe da voz em uso, dito com franqueza */
+function speedNote() {
+  const st2 = sx => { const pk = pickVoice(sx, 'A'), v = pk.v; if (!v) return null; const ok = voiceRateOk(v); return { ok, same: !sx || voiceSex(v) === sx || !voiceSex(v) }; };
+  const f = st2('f'), m = st2('m'), word = r => !r ? 'sem voz' : r.ok === true ? 'muda a velocidade' : r.ok === false ? 'ignora a velocidade' : 'ainda não testada';
+  let t;
+  if (!f && !m) t = 'Este aparelho não informou nenhuma voz em inglês.';
+  else {
+    t = 'Voz feminina: ' + word(f) + '. Voz masculina: ' + word(m) + '.';
+    if ((f && f.ok === false) || (m && m.ok === false)) t += ' Onde a voz ignora a velocidade, as três opções soam iguais e o Mais devagar usa pausas entre os trechos. Para mudar de verdade, baixe as vozes em inglês no celular: Configurações > Acessibilidade > Texto para fala > Mecanismo Google > Instalar dados de voz > Inglês (Estados Unidos). Depois toque em Testar as vozes de novo.';
+    else if (f && f.ok === true && (!m || m.ok === true)) t += ' As três opções e o Mais devagar valem em todo o app.';
+    if (calBusy) t = 'Testando as vozes do celular em silêncio…';
+  }
+  return '<p class="small muted" style="margin-top:8px">' + esc(t) + '</p><button class="link small" data-a="tts-cal" style="padding:0">Testar as vozes de novo</button>';
+}
 function renderSettings() {
   const p = st.profile;
   const seg = (k, opts) => '<div class="seg">' + opts.map(o => '<button aria-pressed="' + (p[k] === o[0]) + '" data-a="pset" data-k="' + k + '" data-v="' + o[0] + '" data-num="' + (typeof o[0] === 'number') + '">' + o[1] + '</button>').join('') + '</div>';
@@ -1309,7 +1390,7 @@ function renderSettings() {
     '<div class="sec">Prática</div><div class="card"><h3>Meta diária</h3>' + seg('goal', [[10, '10 min'], [20, '20 min'], [30, '30 min']]) +
     '<h3 class="mt">Horário do lembrete</h3><input class="in" type="time" value="' + esc(p.reminder) + '" data-ch="reminder" aria-label="Horário do lembrete" style="max-width:200px">' +
     '<p class="small muted" style="margin-top:8px">Nesta versão de teste, o lembrete aparece quando você abre o app depois desse horário.</p>' +
-    '<h3 class="mt">Velocidade do áudio</h3>' + seg('rate', [[0.8, 'Devagar'], [0.9, 'Normal'], [1, 'Natural']]) +
+    '<h3 class="mt">Velocidade do áudio</h3>' + seg('rate', RATES) + speedNote() +
     '<h3 class="mt">Sotaque</h3>' + seg('accent', [['en-US', 'Americano'], ['en-GB', 'Britânico']]) +
     '<div class="row mt"><button class="btn ghost" data-a="tts-test">' + ICON.play + 'Testar o áudio</button><button class="btn ghost" data-a="tts-test" data-slow="1">' + ICON.slow + 'Testar mais devagar</button></div>' +
     (TTS.log.length ? '<div class="card soft mt"><div class="small muted">O que o aparelho respondeu (' + TTS.voices.filter(v => /^en/i.test(v.lang)).length + ' vozes em inglês)</div><pre class="small" style="white-space:pre-wrap;margin:6px 0 0;font:inherit">' + esc(TTS.log.slice(-12).join('\n')) + '</pre></div>' : '') + '</div>' +
@@ -1681,6 +1762,7 @@ const A = {
   'tr-conv-clear': () => { TR.conv = []; route(); },
   dlg: d => closeDlg(+d.v),
   say: d => speak(d.t, { slow: d.slow === '1' }),
+  'tts-cal': () => { calVoices(true).then(() => { if (tab === 'ajustes') route(); }); route(); },
   'tts-test': d => { TTS.log = []; speak('Good morning, everyone. Shall we get started?', { slow: d.slow === '1' }).then(() => { if (tab === 'ajustes') route(); }); setTimeout(() => { if (tab === 'ajustes') route(); }, 2500); },
   'rep-say': d => { const ln = S && S.lesson.lines[+d.i]; if (ln) speak(ln.en, { slow: d.slow === '1', who: ln.s, sex: (S.lesson.voices || {})[ln.s] }); },
   authmode: d => { authMode = d.m; authErr = ''; renderAuth(); },
@@ -1700,7 +1782,7 @@ const A = {
   'lvl-done': d => {
     const rec = OB.skipped ? null : lvlRec();
     st.profile.level = rec || TRACK_LV[d.t]; st.profile.track = d.t; st.profile.recTrack = rec ? LV_TRACK[rec] : '';
-    st.profile.rate = st.profile.level === 'b1' ? 0.8 : 0.9; OB.step = 'perfil'; save(); route(); scrollTop();
+    st.profile.rate = st.profile.level === 'b1' ? 0.75 : 0.9; OB.step = 'perfil'; save(); route(); scrollTop();
   },
   'set-track': d => { st.profile.track = d.id; save(); toast('Trilha escolhida: ' + trackById(d.id).name + '.'); route(); },
   retest: () => { st.profile.onboarded = false; OB = newOB(); save(); route(); scrollTop(); },
