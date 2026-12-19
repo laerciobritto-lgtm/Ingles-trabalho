@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.3';
+const VERSION = '0.6.4';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -184,10 +184,7 @@ function pickVoice(sex, who) {
   const unknown = vs.find(v => !voiceSex(v)), v = unknown || vs[0], vsx = voiceSex(v) || 'f';
   return { v, pitch: sex === vsx ? 1 : sex === 'm' ? 0.75 : 1.3 };
 }
-/* "Mais devagar": o Chrome do Android ignora a velocidade nas vozes de rede, e a diferença entre
-   0,8 e 0,7 quase não se ouve. Por isso o modo devagar (1) reduz bem a velocidade em relação à
-   escolhida em Ajustes, (2) prefere uma voz do próprio aparelho, que respeita a velocidade, e
-   (3) fala a frase em pedaços curtos com pausas, que deixam o áudio mais lento em qualquer aparelho. */
+/* "Mais devagar": 75% da velocidade escolhida em Ajustes, com a frase em pedaços e pausas curtas. */
 const isNetVoice = v => !!v && (v.localService === false || /-network/i.test((v.name || '') + ' ' + (v.voiceURI || '')));
 function slowRate() { const b = st ? +st.profile.rate || 0.9 : 0.9; return Math.max(0.55, Math.round(b * 0.75 * 100) / 100); }
 function slowChunks(text) {
@@ -200,9 +197,12 @@ function slowChunks(text) {
   /* uma palavra sozinha vai junto com o pedaço anterior, para não soar picado demais */
   return out.reduce((a, c) => { if (a.length && !c.includes(' ') && !/[,;:.!?]$/.test(a[a.length - 1])) a[a.length - 1] += ' ' + c; else a.push(c); return a; }, []);
 }
-/* Fala uma frase. Responde 'ok', ou 'falhou' quando a voz dá erro ou nem começa a tocar
-   (no Android, uma voz do aparelho que não foi baixada aparece na lista mas fica muda). */
-function speakOne(text, o, pk, watch) {
+/* Fala uma frase. Responde 'ok' ou 'falhou'. Guarda a fala em TTS.keep até o fim, porque no
+   Android uma fala sem referência pode ser descartada antes de tocar. TTS.log guarda o que o
+   aparelho respondeu, para o teste de áudio em Ajustes. */
+TTS.keep = []; TTS.log = [];
+function ttsLog(m) { TTS.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (TTS.log.length > 30) TTS.log.shift(); }
+function speakOne(text, o, pk) {
   return new Promise(res => {
     try {
       const u = new SpeechSynthesisUtterance(text), v = pk.v;
@@ -210,52 +210,42 @@ function speakOne(text, o, pk, watch) {
       u.lang = v ? v.lang : (st ? st.profile.accent : 'en-US');
       u.rate = o.slow ? slowRate() : (st ? st.profile.rate : 0.9);
       u.pitch = pk.pitch;
-      let done = false, started = false; const fin = r => { if (!done) { done = true; res(r); } };
-      u.onstart = () => { started = true; };
-      const t0 = Date.now();
-      /* uma voz muda costuma terminar na hora: fim rápido demais para o tamanho da frase conta como falha */
-      u.onend = () => fin(!watch || (started && Date.now() - t0 >= Math.max(350, text.length * 18)) ? 'ok' : 'falhou'); u.onerror = () => fin('falhou');
-      if (watch) setTimeout(() => { let busy = false; try { busy = speechSynthesis.speaking; } catch (e) {} if (!started && !busy && !done) { try { speechSynthesis.cancel(); } catch (e) {} fin('falhou'); } }, 1800);
+      TTS.keep.push(u);
+      let done = false; const fin = r => { if (!done) { done = true; TTS.keep = TTS.keep.filter(x => x !== u); res(r); } };
+      u.onstart = () => ttsLog('começou: ' + text.slice(0, 30));
+      u.onend = () => { ttsLog('terminou'); fin('ok'); };
+      u.onerror = e => { ttsLog('erro: ' + ((e && e.error) || '?')); fin(e && /interrupted|canceled/.test(e.error) ? 'parado' : 'falhou'); };
       /* alguns Androids não avisam o fim: segura o tempo máximo pelo tamanho da frase */
       setTimeout(() => fin('ok'), 4000 + text.length * 220);
+      ttsLog('falar ' + (o.slow ? 'devagar ' : '') + 'velocidade ' + u.rate + ' voz ' + (v ? (v.voiceURI || v.name) : 'padrão'));
+      try { speechSynthesis.resume(); } catch (e) {}
       speechSynthesis.speak(u);
-    } catch (e) { res('falhou'); }
+    } catch (e) { ttsLog('erro ao falar: ' + e.message); res('falhou'); }
   });
 }
-TTS.bad = new Set((() => { try { return JSON.parse(localStorage.getItem('tts-bad') || '[]'); } catch (e) { return []; } })());
-function pickSlowVoice(sex, who) {
-  const pk = pickVoice(sex, who);
-  if (!isNetVoice(pk.v)) return pk;
-  const local = voicesFor().filter(v => !isNetVoice(v) && !TTS.bad.has(v.voiceURI || v.name));
-  if (!local.length) return pk;
-  const want = sex || voiceSex(pk.v);
-  const same = want ? local.find(v => voiceSex(v) === want) : local[0];
-  if (same) return { v: same, pitch: 1 };
-  const v = local.find(x => !voiceSex(x)) || local[0], vsx = voiceSex(v) || 'f';
-  return { v, pitch: !want || want === vsx ? 1 : want === 'm' ? 0.75 : 1.3 };
-}
+/* "Mais devagar" usa a mesma voz e o mesmo caminho do Ouvir (que funciona em todos os aparelhos),
+   só com velocidade de 75% e a frase em pedaços com pausas curtas, que deixam o áudio mais lento
+   mesmo quando a voz ignora a velocidade. */
 async function speak(text, o) {
   o = o || {};
   if (!TTS.ok) return false;
-  try { speechSynthesis.cancel(); } catch (e) {}
+  /* parar um áudio e começar outro no mesmo instante faz o Android ignorar o novo: só para se
+     houver algo tocando, e espera um instante antes de começar */
+  let busy = false; try { busy = speechSynthesis.speaking || speechSynthesis.pending; } catch (e) {}
   const tok = TTS.token, my = ++TTS.seq, live = () => tok === TTS.token && my === TTS.seq;
-  if (!o.slow) return (await speakOne(text, o, pickVoice(o.sex, o.who))) === 'ok';
-  /* devagar: primeiro uma voz do aparelho, que respeita a velocidade (frase inteira a 75%).
-     Se ela não tocar, guarda isso e usa a voz de sempre, falando em pedaços com pausas curtas. */
-  const pk = pickSlowVoice(o.sex, o.who);
-  if (!isNetVoice(pk.v)) {
-    const r = await speakOne(text, o, pk, true);
-    if (r === 'ok' || !live()) return r === 'ok';
-    if (pk.v) { TTS.bad.add(pk.v.voiceURI || pk.v.name); try { localStorage.setItem('tts-bad', JSON.stringify([...TTS.bad])); } catch (e) {} }
-  }
-  const nk = pickVoice(o.sex, o.who), parts = slowChunks(String(text));
+  if (busy) { try { speechSynthesis.cancel(); } catch (e) {} await new Promise(r => setTimeout(r, 150)); if (!live()) return false; }
+  const pk = pickVoice(o.sex, o.who);
+  if (!o.slow) return (await speakOne(text, o, pk)) === 'ok';
+  const parts = slowChunks(String(text));
   let ok = true;
   for (let i = 0; i < parts.length; i++) {
     if (!live()) return false;
-    ok = (await speakOne(parts[i], o, nk)) === 'ok' && ok;
-    if (!live()) return false;
-    if (i < parts.length - 1) await new Promise(r => setTimeout(r, /[,;:.!?]$/.test(parts[i]) ? 300 : 180));
+    const r = await speakOne(parts[i], o, pk);
+    if (r === 'parado' || !live()) return false;
+    ok = r === 'ok' && ok;
+    if (i < parts.length - 1) await new Promise(r2 => setTimeout(r2, /[,;:.!?]$/.test(parts[i]) ? 280 : 160));
   }
+  if (!ok) toast('O áudio devagar não tocou neste aparelho. Em Ajustes, Testar o áudio mostra o motivo.');
   return ok;
 }
 function stopSpeak() { TTS.token++; try { if (TTS.ok) speechSynthesis.cancel(); } catch (e) {} }
@@ -421,45 +411,57 @@ const SYN = [
   ['because', 'since', 'as'], ['but', 'however', 'though'], ['so', 'therefore'], ['all', 'every', 'everything'],
   ['wait', 'hold'], ['fine', 'well', 'good'], ['yes', 'yeah', 'yep'], ['no', 'nope']
 ];
-/* palavras que mudam pouco o sentido: artigos, cortesia e reforços */
-const SOFT = new Set(['a', 'an', 'the', 'please', 'just', 'really', 'very', 'so', 'well', 'actually', 'kindly', 'quite', 'up', 'out', 'off', 'on', 'over', 'back', 'to', 'of', 'for', 'at', 'in', 'oh', 'um', 'uh', 'then', 'now', 'here', 'there', 'some', 'any']);
-/* negação e números mudam o sentido: precisam bater */
-const HARD = w => /^(not|no|never|nobody|nothing|none)$/.test(w) || /^(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|percent|oclock|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|june|july|august|september|october|november|december)$/.test(w);
+/* A troca só vale palavra por palavra, na mesma estrutura da frase certa: as palavras de gramática
+   (auxiliares como do/does, pronomes, artigos, preposições, palavras de pergunta, not) têm de ser
+   as mesmas e na mesma ordem, e a palavra trocada tem de estar na mesma forma (leave/leaves,
+   send/sent). Assim "when the truck leaves" não passa por "When does the truck leave?", mas
+   "Can you send me the file by Friday?" passa por "Could you send me the report by Friday?". */
+const COURTESY = new Set(['please', 'kindly', 'just', 'really', 'actually', 'oh', 'um', 'uh']);
+const GRAM = new Set(('a an the do does did is are am was were be been being have has had will would can could shall should may might must ' +
+  'i you we they he she it me us them him her my your our their his its mine yours ours theirs this that these those there here ' +
+  'to of for at in on by with from about into onto over under after before since until up out off down ' +
+  'what when where who whom whose which why how not no and or but if so than then because as while whether every each any some all both').split(' '));
+const GSYN = [['can', 'could'], ['this', 'that']];
+const gramEq = (a, b) => a === b || GSYN.some(g => g.includes(a) && g.includes(b));
+const IRREG = new Set('sent got made told said went came left had did began saw took gave brought bought thought found kept met paid put read ran spoke wrote understood held built knew chose sold felt heard lost meant set spent stood taught won'.split(' '));
+const form = w => IRREG.has(w) ? 'ed' : /ing$/.test(w) && w.length > 4 ? 'ing' : /ed$/.test(w) && w.length > 3 ? 'ed' : /[^s]s$/.test(w) && w.length > 3 ? 's' : '';
 const stem = w => w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w;
 const SYNMAP = {}; SYN.forEach(g => g.forEach(w => { [w, stem(w)].forEach(k => (SYNMAP[k] || (SYNMAP[k] = new Set())).add(g[0])); }));
-const MULTI = [[/\bwould like\b/g, 'want'], [/\bgoing to\b/g, 'will'], [/\bhave to\b/g, 'need'], [/\bhas to\b/g, 'need'], [/\bneed to\b/g, 'need'], [/\bmust\b/g, 'need'],
+const synKeys = w => { const k = SYNMAP[w] || SYNMAP[stem(w)] || SYNMAP[stem(w) + 'e']; return k ? [...k] : []; };
+const MULTI = [[/\b(i am|you are|we are|they are|he is|she is|it is) going to\b/g, (m, p1) => p1.split(' ')[0] + ' will'], [/\bwould like\b/g, 'want'], [/\b(have|need) to\b/g, 'must'], [/\b(has|needs) to\b/g, 'musts'],
   [/\bas soon as possible\b/g, 'soon'], [/\basap\b/g, 'soon'], [/\bright now\b/g, 'now'], [/\bat the moment\b/g, 'now'], [/\bthank you\b/g, 'thanks'],
-  [/\bi am sorry\b/g, 'sorry'], [/\bexcuse me\b/g, 'sorry'], [/\bapologies\b/g, 'sorry'], [/\bno problem\b/g, 'ok'], [/\bof course\b/g, 'sure'],
-  [/\bget in touch\b/g, 'contact'], [/\breach out\b/g, 'contact'], [/\bset up\b/g, 'arrange'], [/\bsort out\b/g, 'fix'], [/\bfind out\b/g, 'know'],
-  [/\bput off\b/g, 'delay'], [/\bcall off\b/g, 'cancel'], [/\bhand in\b/g, 'send'], [/\bcarry out\b/g, 'make'], [/\bgo over\b/g, 'check'], [/\blook at\b/g, 'check'],
-  [/\ba lot of\b/g, 'many'], [/\blots of\b/g, 'many'], [/\bmuch\b/g, 'many'], [/\bplenty of\b/g, 'many'], [/\bkind of\b/g, 'quite'], [/\bsort of\b/g, 'quite']];
+  [/\bget in touch with\b/g, 'contact'], [/\breach out to\b/g, 'contact'], [/\btalk about\b/g, 'discuss'], [/\bgo over\b/g, 'check'], [/\blook at\b/g, 'check'],
+  [/\bput off\b/g, 'postpone'], [/\bcall off\b/g, 'cancel'], [/\bhand in\b/g, 'submit'], [/\bwrap up\b/g, 'finish'], [/\bfind out\b/g, 'learn'],
+  [/\ba lot of\b/g, 'many'], [/\blots of\b/g, 'many'], [/\bplenty of\b/g, 'many']];
 function meaningToks(s) {
   let t = norm(s).join(' ');
   MULTI.forEach(([re, to]) => { t = t.replace(re, to); });
-  return t.split(' ').filter(w => w && !SOFT.has(w)).map(w => { const k = SYNMAP[w] || SYNMAP[stem(w)] || SYNMAP[stem(w) + 'e']; return { w: stem(w), keys: k ? [...k] : [stem(w)] }; });
+  return t.split(' ').filter(w => w && !COURTESY.has(w));
 }
-function meaningScore(target, answer) {
+/* true quando a resposta é a frase certa com palavras equivalentes, sem erro de estrutura */
+function sameMeaning(target, answer) {
   const a = meaningToks(target), b = meaningToks(answer || '');
-  if (!a.length || !b.length) return { score: 0, hardOk: false };
-  const used = new Array(b.length).fill(false); let hit = 0, hardOk = true;
-  a.forEach(x => {
-    const j = b.findIndex((y, k) => !used[k] && (y.w === x.w || y.keys.some(q => x.keys.includes(q))));
-    if (j >= 0) { used[j] = true; hit++; } else if (HARD(x.w)) hardOk = false;
-  });
-  b.forEach((y, k) => { if (!used[k] && HARD(y.w)) hardOk = false; });
-  /* quem faz e quem recebe: a resposta não pode trazer pessoas que a frase não tem (I/you trocados) */
-  const PRON = /^(i|you|we|they|he|she|me|us|them|him|her|my|your|our|their|his)$/, tp = norm(target).filter(w => PRON.test(w));
-  norm(answer || '').filter(w => PRON.test(w)).forEach(w => { const i = tp.indexOf(w); if (i < 0) hardOk = false; else tp.splice(i, 1); });
-  const p = hit / b.length, r = hit / a.length;
-  return { score: p + r ? Math.round(100 * 2 * p * r / (p + r)) : 0, hardOk };
+  if (!a.length || a.length !== b.length) return false;
+  let swaps = 0;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i], y = b[i];
+    if (x === y) continue;
+    if (GRAM.has(x) || GRAM.has(y)) { if (gramEq(x, y)) { swaps++; continue; } return false; }
+    /* depois de is/are/was/were, "late" e "delayed" têm a mesma função */
+    if (form(x) !== form(y) && !(i > 0 && /^(is|are|was|were|be|been|am)$/.test(a[i - 1]) && [form(x), form(y)].every(f => f === '' || f === 'ed'))) return false;
+    const kx = synKeys(x), ky = synKeys(y);
+    if (!kx.some(k => ky.includes(k))) return false;
+    swaps++;
+  }
+  return true;
 }
-/* resposta digitada: se o sentido bate, conta como certa e mostra a frase recomendada */
+function meaningScore(target, answer) { return { score: sameMeaning(target, answer) ? 100 : 0, hardOk: true }; }
+/* resposta digitada: se é a mesma frase com sinônimos, conta como certa e mostra a recomendada.
+   Qualquer outra diferença segue a correção normal, palavra por palavra. */
 function judgeText(target, answer, spoken) {
   const j = judge(target, answer);
   if (spoken || j.level === 'acertei') return j;
-  const m = meaningScore(target, answer);
-  if (m.hardOk && m.score >= 80) return Object.assign(j, { level: 'acertei', alt: true, best: target, meaning: m.score });
-  if (m.hardOk && m.score >= 60 && j.level === 'errei') return Object.assign(j, { level: 'quase', alt: true, best: target, meaning: m.score });
+  if (sameMeaning(target, answer)) return Object.assign(j, { level: 'acertei', alt: true, best: target });
   return j;
 }
 const altNote = j => j && j.alt ? '<div class="card soft mt"><div class="small muted">' + (j.level === 'acertei' ? 'A sua resposta tem o mesmo sentido. A mais recomendada para a ocasião:' : 'O sentido está perto. A forma mais recomendada para a ocasião:') + '</div><div class="row"><div class="en grow">' + esc(j.best) + '</div><button class="ib" data-a="say" data-t="' + esc(j.best) + '" aria-label="Ouvir">' + ICON.play + '</button></div></div>' : '';
@@ -1309,7 +1311,8 @@ function renderSettings() {
     '<p class="small muted" style="margin-top:8px">Nesta versão de teste, o lembrete aparece quando você abre o app depois desse horário.</p>' +
     '<h3 class="mt">Velocidade do áudio</h3>' + seg('rate', [[0.8, 'Devagar'], [0.9, 'Normal'], [1, 'Natural']]) +
     '<h3 class="mt">Sotaque</h3>' + seg('accent', [['en-US', 'Americano'], ['en-GB', 'Britânico']]) +
-    '<button class="btn ghost mt" data-a="say" data-t="Good morning, everyone. Shall we get started?">' + ICON.play + 'Testar o áudio</button></div>' +
+    '<div class="row mt"><button class="btn ghost" data-a="tts-test">' + ICON.play + 'Testar o áudio</button><button class="btn ghost" data-a="tts-test" data-slow="1">' + ICON.slow + 'Testar mais devagar</button></div>' +
+    (TTS.log.length ? '<div class="card soft mt"><div class="small muted">O que o aparelho respondeu (' + TTS.voices.filter(v => /^en/i.test(v.lang)).length + ' vozes em inglês)</div><pre class="small" style="white-space:pre-wrap;margin:6px 0 0;font:inherit">' + esc(TTS.log.slice(-12).join('\n')) + '</pre></div>' : '') + '</div>' +
     '<div class="sec">Aparência</div><div class="card"><div class="seg">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(o => '<button aria-pressed="' + (getTheme() === o[0]) + '" data-a="theme" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div><p class="small muted" style="margin:10px 0 0">Automático segue o modo claro ou escuro do celular ou computador.</p></div>' +
     '<div class="sec">Situações de trabalho</div><div class="card"><p class="muted small">A trilha começa pelas situações que você marcar.</p><div class="chips">' + C.situations.map(s => '<button class="chip" aria-pressed="' + p.situations.includes(s.id) + '" data-a="sit" data-id="' + s.id + '">' + esc(s.label) + '</button>').join('') + '</div>' +
     '<h3 class="mt">Área <span class="small muted">(opcional)</span></h3><div class="chips">' + C.areas.map(a => '<button class="chip" aria-pressed="' + (p.area === a.id) + '" data-a="area" data-id="' + a.id + '">' + esc(a.label) + '</button>').join('') + '</div></div>' +
@@ -1678,6 +1681,7 @@ const A = {
   'tr-conv-clear': () => { TR.conv = []; route(); },
   dlg: d => closeDlg(+d.v),
   say: d => speak(d.t, { slow: d.slow === '1' }),
+  'tts-test': d => { TTS.log = []; speak('Good morning, everyone. Shall we get started?', { slow: d.slow === '1' }).then(() => { if (tab === 'ajustes') route(); }); setTimeout(() => { if (tab === 'ajustes') route(); }, 2500); },
   'rep-say': d => { const ln = S && S.lesson.lines[+d.i]; if (ln) speak(ln.en, { slow: d.slow === '1', who: ln.s, sex: (S.lesson.voices || {})[ln.s] }); },
   authmode: d => { authMode = d.m; authErr = ''; renderAuth(); },
   privacy: () => dialog('Política de privacidade', '<p class="small">Versão de teste. O app guarda o seu nome, e-mail, forma de entrada e o seu progresso de estudo (frases, acertos, minutos e preferências) para mostrar a sua evolução em qualquer aparelho.</p><p class="small">O tutor do seu grupo vê esses resultados (dias de estudo, minutos, acertos e erros, nota de pronúncia) para acompanhar a turma, e pode deixar uma avaliação para você.</p><p class="small">As gravações da sua voz não são guardadas: ficam só no celular durante o exercício e são apagadas quando você passa para a próxima frase. Para dar a nota de pronúncia, o reconhecimento de fala do navegador pode enviar o áudio ao serviço do próprio navegador (no Android, o do Google).</p><p class="small">Você pode excluir a sua conta e todos os dados em Ajustes, a qualquer momento.</p>', [{ t: 'Fechar' }]),
