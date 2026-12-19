@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.2';
+const VERSION = '0.6.3';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -200,7 +200,9 @@ function slowChunks(text) {
   /* uma palavra sozinha vai junto com o pedaço anterior, para não soar picado demais */
   return out.reduce((a, c) => { if (a.length && !c.includes(' ') && !/[,;:.!?]$/.test(a[a.length - 1])) a[a.length - 1] += ' ' + c; else a.push(c); return a; }, []);
 }
-function speakOne(text, o, pk) {
+/* Fala uma frase. Responde 'ok', ou 'falhou' quando a voz dá erro ou nem começa a tocar
+   (no Android, uma voz do aparelho que não foi baixada aparece na lista mas fica muda). */
+function speakOne(text, o, pk, watch) {
   return new Promise(res => {
     try {
       const u = new SpeechSynthesisUtterance(text), v = pk.v;
@@ -208,18 +210,23 @@ function speakOne(text, o, pk) {
       u.lang = v ? v.lang : (st ? st.profile.accent : 'en-US');
       u.rate = o.slow ? slowRate() : (st ? st.profile.rate : 0.9);
       u.pitch = pk.pitch;
-      let done = false; const fin = ok => { if (!done) { done = true; res(ok); } };
-      u.onend = () => fin(true); u.onerror = () => fin(false);
+      let done = false, started = false; const fin = r => { if (!done) { done = true; res(r); } };
+      u.onstart = () => { started = true; };
+      const t0 = Date.now();
+      /* uma voz muda costuma terminar na hora: fim rápido demais para o tamanho da frase conta como falha */
+      u.onend = () => fin(!watch || (started && Date.now() - t0 >= Math.max(350, text.length * 18)) ? 'ok' : 'falhou'); u.onerror = () => fin('falhou');
+      if (watch) setTimeout(() => { let busy = false; try { busy = speechSynthesis.speaking; } catch (e) {} if (!started && !busy && !done) { try { speechSynthesis.cancel(); } catch (e) {} fin('falhou'); } }, 1800);
       /* alguns Androids não avisam o fim: segura o tempo máximo pelo tamanho da frase */
-      setTimeout(() => fin(true), 4000 + text.length * 220);
+      setTimeout(() => fin('ok'), 4000 + text.length * 220);
       speechSynthesis.speak(u);
-    } catch (e) { res(false); }
+    } catch (e) { res('falhou'); }
   });
 }
+TTS.bad = new Set((() => { try { return JSON.parse(localStorage.getItem('tts-bad') || '[]'); } catch (e) { return []; } })());
 function pickSlowVoice(sex, who) {
   const pk = pickVoice(sex, who);
   if (!isNetVoice(pk.v)) return pk;
-  const local = voicesFor().filter(v => !isNetVoice(v));
+  const local = voicesFor().filter(v => !isNetVoice(v) && !TTS.bad.has(v.voiceURI || v.name));
   if (!local.length) return pk;
   const want = sex || voiceSex(pk.v);
   const same = want ? local.find(v => voiceSex(v) === want) : local[0];
@@ -232,16 +239,20 @@ async function speak(text, o) {
   if (!TTS.ok) return false;
   try { speechSynthesis.cancel(); } catch (e) {}
   const tok = TTS.token, my = ++TTS.seq, live = () => tok === TTS.token && my === TTS.seq;
-  if (!o.slow) return speakOne(text, o, pickVoice(o.sex, o.who));
-  /* com voz do aparelho, que respeita a velocidade, a frase sai inteira a 75%; só a voz de rede
-     (que ignora a velocidade) é falada em pedaços com pausas curtas */
+  if (!o.slow) return (await speakOne(text, o, pickVoice(o.sex, o.who))) === 'ok';
+  /* devagar: primeiro uma voz do aparelho, que respeita a velocidade (frase inteira a 75%).
+     Se ela não tocar, guarda isso e usa a voz de sempre, falando em pedaços com pausas curtas. */
   const pk = pickSlowVoice(o.sex, o.who);
-  if (!isNetVoice(pk.v)) return speakOne(text, o, pk);
-  const parts = slowChunks(String(text));
+  if (!isNetVoice(pk.v)) {
+    const r = await speakOne(text, o, pk, true);
+    if (r === 'ok' || !live()) return r === 'ok';
+    if (pk.v) { TTS.bad.add(pk.v.voiceURI || pk.v.name); try { localStorage.setItem('tts-bad', JSON.stringify([...TTS.bad])); } catch (e) {} }
+  }
+  const nk = pickVoice(o.sex, o.who), parts = slowChunks(String(text));
   let ok = true;
   for (let i = 0; i < parts.length; i++) {
     if (!live()) return false;
-    ok = (await speakOne(parts[i], o, pk)) && ok;
+    ok = (await speakOne(parts[i], o, nk)) === 'ok' && ok;
     if (!live()) return false;
     if (i < parts.length - 1) await new Promise(r => setTimeout(r, /[,;:.!?]$/.test(parts[i]) ? 300 : 180));
   }
@@ -606,7 +617,7 @@ function renderLevel() {
   } else if (OB.i < T.listen.length) {
     const q = T.listen[OB.i]; if (!OB.opts) OB.opts = shuffle(q.opts.map((t, k) => ({ t, k })));
     body = '<p class="muted small">Pergunta ' + (OB.i + 1) + ' de ' + total + '</p><h2>Ouça e escolha o que a frase quer dizer</h2>' +
-      '<div class="row mt"><button class="btn soft" data-a="say" data-t="' + esc(q.en) + '">' + ICON.play + 'Ouvir a frase</button><button class="btn ghost" data-a="say" data-t="' + esc(q.en) + '" data-slow="1">' + ICON.slow + 'Devagar</button></div>' +
+      '<div class="row mt"><button class="btn soft" data-a="say" data-t="' + esc(q.en) + '">' + ICON.play + 'Ouvir a frase</button><button class="btn ghost" data-a="say" data-t="' + esc(q.en) + '" data-slow="1">' + ICON.slow + 'Mais devagar</button></div>' +
       '<div class="opts mt">' + OB.opts.map(o => '<button class="opt ' + (OB.pick != null ? (o.k === 0 ? 'ok' : o.k === OB.pick ? 'bad' : '') : '') + '" data-a="lvl-pick" data-k="' + o.k + '" ' + (OB.pick != null ? 'disabled' : '') + '>' + esc(o.t) + '</button>').join('') + '</div>' +
       (OB.pick != null ? '<button class="btn full mt" data-a="lvl-next">Próxima</button>' : '');
   } else {
@@ -1403,7 +1414,7 @@ function renderSession() {
   if (s === 'ouvir') {
     h += '<h1 class="step-title">Ouça a conversa</h1><p class="muted">' + esc(l.title) + '. Ouça antes de ler. Meta: ' + tgt + ' min.</p>' +
       '<div class="row"><button class="btn" data-a="dlg-play">' + ICON.play + (sb.playing >= 0 ? 'Tocando…' : 'Ouvir a conversa') + '</button>' +
-      '<button class="btn ' + (sb.slow ? 'soft' : 'ghost') + '" data-a="dlg-slow" aria-pressed="' + sb.slow + '">' + ICON.slow + 'Devagar</button>' +
+      '<button class="btn ' + (sb.slow ? 'soft' : 'ghost') + '" data-a="dlg-slow" aria-pressed="' + sb.slow + '">' + ICON.slow + 'Mais devagar</button>' +
       '<button class="btn ' + (sb.show ? 'soft' : 'ghost') + '" data-a="dlg-show" aria-pressed="' + sb.show + '">' + ICON.eye + (sb.show ? 'Esconder texto' : 'Mostrar texto') + '</button></div><div class="lines">';
     l.lines.forEach((ln, i) => {
       h += '<div class="ln ' + (sb.playing === i ? 'play' : '') + '"><span class="who ' + (ln.s === 'B' ? 'b' : '') + '">' + ln.s + '</span><div>';
@@ -1717,7 +1728,8 @@ const A = {
   'vc-en': d => { const sb = S.sub; sb.bad = null; sb.selE = +d.i; speak(S.lesson.vocab[+d.i][0]); vcCheck(); },
   'vc-pt': d => { const sb = S.sub; sb.bad = null; sb.selP = +d.i; vcCheck(); },
   'dlg-play': () => { if (S.sub.playing >= 0) { stopSpeak(); S.sub.playing = -1; route(); } else { playDialog().then(() => { if (S && S.sub && S.steps[S.i] === 'ouvir') route(); }); route(); } },
-  'dlg-slow': () => { S.sub.slow = !S.sub.slow; route(); },
+  /* ligar o Mais devagar já toca a conversa devagar, para o toque ter efeito na hora */
+  'dlg-slow': () => { S.sub.slow = !S.sub.slow; stopSpeak(); S.sub.playing = -1; if (S.sub.slow) { playDialog().then(() => { if (S && S.sub && S.steps[S.i] === 'ouvir') route(); }); } route(); },
   'dlg-show': () => { S.sub.show = !S.sub.show; route(); },
   'ln-play': d => { stopSpeak(); const ln = S.lesson.lines[+d.i]; S.sub.playing = +d.i; markPlaying(); speak(ln.en, { slow: S.sub.slow, who: ln.s, sex: (S.lesson.voices || {})[ln.s] }).then(() => { if (S && S.sub) { S.sub.playing = -1; markPlaying(); } }); },
   'ln-pt': d => { S.sub.pt[d.i] = true; route(); },
