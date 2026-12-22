@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.6';
+const VERSION = '0.6.7';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -202,8 +202,9 @@ const baseRate = () => { const r = st ? +st.profile.rate : 0.9; return r > 0.4 &
 function rateFor(slow) { return Math.round(baseRate() * (slow ? 0.75 : 1) * 100) / 100; }
 const slowRate = () => rateFor(true);
 /* true, false ou null (ainda não testada) */
-const voiceRateOk = v => { const r = TTS.cal[vkey(v)]; return r && r.ok !== false ? !!r.rate : null; };
+const voiceRateOk = v => { if (IOS) return true; const r = TTS.cal[vkey(v)]; return r && r.ok !== false ? !!r.rate : null; };
 let calBusy = false;
+function calStop() { if (calBusy) { TTS.seq++; try { speechSynthesis.cancel(); } catch (e) {} } }
 function measureVoice(v, rate) {
   return new Promise(res => {
     try {
@@ -220,7 +221,7 @@ function measureVoice(v, rate) {
 }
 /* testa as vozes ainda não testadas, uma de cada vez; para se o aluno pedir um áudio */
 async function calVoices(force) {
-  if (!TTS.ok || calBusy) return;
+  if (!TTS.ok || calBusy || IOS) return;
   if (force) TTS.cal = {};
   const en = TTS.voices.filter(v => /^en[-_]/i.test(v.lang)), acc = (st ? st.profile.accent : 'en-US').toLowerCase();
   /* no máximo quatro vozes: a melhor feminina e a melhor masculina, da internet e do aparelho */
@@ -307,30 +308,49 @@ function stopSpeak() { TTS.token++; try { if (TTS.ok) speechSynthesis.cancel(); 
 
 /* ---------- microfone: reconhecimento de fala e gravação que só fica na memória ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+/* iPhone e iPad (o iPad novo se apresenta como Mac com tela de toque) */
+const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));
+/* app aberto pelo ícone da Tela de Início (fora do Safari) */
+const STANDALONE = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
 const Rec = { stream: null, mr: null, chunks: [], url: null, sr: null, srKill: null, stopWait: null };
 /* Escuta uma frase. Sempre termina: se o navegador não abrir o reconhecimento em 6 segundos, ou
    não responder nada, o app desiste sozinho e explica o motivo. */
 function listen(onAudio, lang) {
   return new Promise((res, rej) => {
     if (!SR) { rej(new Error('nosr')); return; }
+    /* no iPhone, um áudio do app tocando ou o teste das vozes em silêncio pode travar o reconhecimento */
+    calStop();
+    if (IOS) { try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {} }
     let r; try { r = new SR(); } catch (e) { rej(e); return; }
-    r.lang = lang || st.profile.accent; r.interimResults = false; r.maxAlternatives = 4; r.continuous = false;
-    const got = [], T = []; let done = false, alive = false;
+    /* no iPhone o Safari só entrega a frase com resultados parciais ligados */
+    r.lang = lang || st.profile.accent; r.interimResults = IOS; r.maxAlternatives = 4; r.continuous = false;
+    const byIdx = {}, T = []; let done = false, alive = false, evt = false, quiet = 0;
+    const got = () => {
+      const ks = Object.keys(byIdx).map(Number).sort((a, b) => a - b);
+      if (ks.length <= 1) return ks.length ? byIdx[ks[0]].slice() : [];
+      return [ks.map(k => byIdx[k][0]).join(' ').replace(/\s+/g, ' ').trim()];
+    };
     const finish = (err, val) => {
-      if (done) return; done = true; T.forEach(clearTimeout); Rec.sr = null; Rec.srKill = null;
+      if (done) return; done = true; T.forEach(clearTimeout); clearTimeout(quiet); Rec.sr = null; Rec.srKill = null;
       try { r.abort(); } catch (e) {}
       if (err) rej(err); else res(val);
     };
-    const up = () => { if (alive) return; alive = true; if (onAudio) onAudio(); };
-    r.onstart = up; r.onaudiostart = up; r.onsoundstart = up; r.onspeechstart = up;
-    r.onresult = e => { up(); for (const result of e.results) for (const alt of result) got.push(alt.transcript); };
-    r.onerror = e => finish(new Error(e.error || 'erro'));
-    r.onend = () => finish(null, got);
-    try { r.start(); Rec.sr = r; } catch (e) { done = true; rej(e); return; }
-    Rec.srKill = () => { try { r.stop(); } catch (e) {} T.push(setTimeout(() => finish(null, got), 1500)); };
-    T.push(setTimeout(() => { if (!alive) finish(new Error('noaudio')); }, 6000));
+    const up = () => { evt = true; if (alive) return; alive = true; if (onAudio) onAudio(); };
+    r.onstart = () => { evt = true; up(); }; r.onaudiostart = up; r.onsoundstart = up; r.onspeechstart = up;
+    r.onresult = e => {
+      up();
+      for (let i = e.resultIndex || 0; i < e.results.length; i++) { const alts = []; for (const alt of e.results[i]) if (alt.transcript && alt.transcript.trim()) alts.push(alt.transcript.trim()); if (alts.length) byIdx[i] = alts; }
+      /* iPhone: a fala acabou quando nada novo chega por 1,5 segundo */
+      if (IOS) { clearTimeout(quiet); quiet = setTimeout(() => { try { r.stop(); } catch (e) {} T.push(setTimeout(() => finish(null, got()), 1200)); }, 1500); }
+    };
+    r.onerror = e => { evt = true; const g = got(); if (g.length && (e.error === 'no-speech' || e.error === 'aborted')) finish(null, g); else finish(new Error(e.error || 'erro')); };
+    r.onend = () => finish(null, got());
+    try { r.start(); Rec.sr = r; } catch (e) { done = true; rej(new Error(e && e.name === 'NotAllowedError' ? 'not-allowed' : (e && e.message) || 'erro')); return; }
+    Rec.srKill = () => { try { r.stop(); } catch (e) {} T.push(setTimeout(() => finish(null, got()), 1500)); };
+    /* o reconhecimento nem começou: no app da Tela de Início do iPhone isso acontece com frequência */
+    T.push(setTimeout(() => { if (!alive) finish(new Error(IOS && !evt ? (STANDALONE ? 'ios-app' : 'ios-stall') : 'noaudio')); }, 6000));
     T.push(setTimeout(() => { try { r.stop(); } catch (e) {} }, 10000));
-    T.push(setTimeout(() => finish(got.length ? null : new Error('timeout'), got), 13000));
+    T.push(setTimeout(() => { const g = got(); finish(g.length ? null : new Error('timeout'), g); }, 13000));
   });
 }
 /* No computador: mede o volume do microfone enquanto o reconhecimento escuta (não grava nada).
@@ -725,8 +745,26 @@ function pronBlock(target, P, ctx) {
    fala, o app só reconhece; a gravação para ouvir a própria voz fica para navegadores sem ele. */
 const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
   (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));
+const IOS_MSG = {
+  'not-allowed': 'O iPhone não deu ao Safari acesso ao microfone. Vá em Ajustes > Apps > Safari > Microfone e escolha Permitir (ou, no Safari, toque em aA ao lado do endereço > Ajustes do Site > Microfone > Permitir). Depois toque de novo no microfone.',
+  'service-not-allowed': 'No iPhone, o reconhecimento de fala usa o Ditado do aparelho, e ele está desligado. Ative em Ajustes > Geral > Teclado > Ativar Ditado (confira também Ajustes > Siri). Depois feche e abra o app.',
+  'ios-app': 'No app aberto pelo ícone da Tela de Início, o iPhone não liberou o reconhecimento de fala. Para treinar a fala, abra o English at Work pelo Safari, com o mesmo endereço e a mesma conta. O seu progresso é o mesmo. Se ainda falhar, confira se o Ditado está ativado em Ajustes > Geral > Teclado.',
+  'ios-stall': 'O iPhone não abriu o reconhecimento de fala. Confira se o Ditado está ativado em Ajustes > Geral > Teclado > Ativar Ditado, encerre ligações ou apps que usam o microfone e toque de novo no microfone.',
+  'audio-capture': 'O microfone do iPhone está ocupado. Encerre ligações, gravações ou vídeos e toque de novo no microfone.',
+  'network': 'O reconhecimento de fala do iPhone precisou de internet e não conseguiu. Confira a conexão e tente de novo.',
+  'noaudio': 'O iPhone não abriu o reconhecimento de fala. Confira se o Ditado está ativado em Ajustes > Geral > Teclado > Ativar Ditado e toque de novo no microfone.',
+  'timeout': 'O iPhone não devolveu a frase. Toque no microfone, fale logo em seguida e espere um instante depois de terminar.'
+};
+IOS_MSG['language-not-supported'] = IOS_MSG['service-not-allowed'];
+/* mensagem curta para os botões Falar (tradução, ida e volta, revisão) */
+function micMsg(e) {
+  const m = (e && e.message) || '';
+  if (IOS && IOS_MSG[m]) return IOS_MSG[m];
+  return null;
+}
 function srWhy(code, gravou) {
   const ouvir = gravou ? ' Ouça a sua voz e compare.' : ' Compare pelo ouvido.';
+  if (IOS && IOS_MSG[code]) return IOS_MSG[code];
   if (code === 'not-allowed' || code === 'service-not-allowed') return 'O microfone está bloqueado para o app. Libere o microfone nas permissões do navegador (o cadeado ao lado do endereço, no computador) para ter a nota.';
   if (code === 'no-speech') return 'Não ouvi a sua voz. Toque no microfone e fale logo em seguida, perto do microfone.';
   if (code === 'audio-capture') return 'O microfone não respondeu. Veja se ele está ligado e escolhido no navegador, feche outros apps que usam o microfone e tente de novo.';
@@ -968,6 +1006,7 @@ function exHtml(x) {
         : '<div class="center"><button class="mic" data-a="ex-speak" aria-label="Falar">' + ICON.mic + '</button><p class="muted">Toque e fale em inglês</p></div>';
       if (x.heard != null) h += '<div class="card soft mt"><div class="small muted">Você disse</div><div class="en">' + esc(x.heard || '(não deu para ouvir)') + '</div></div>';
       if (x.heard != null) h += '<div class="row mt"><button class="btn grow" data-a="ex-judge">Conferir</button></div>';
+      if (x.noSR && x.micErr) h += '<div class="notice"><div>' + esc(x.micErr) + '</div></div>';
       if (!SR || x.noSR) h += '<p class="muted">Escreva a sua frase em inglês.</p><label class="sr" for="exans">Sua frase em inglês</label><textarea class="in" id="exans" data-in="exans" placeholder="Escreva aqui em inglês" autocapitalize="sentences">' + esc(x.typed || '') + '</textarea><div class="row mt"><button class="btn grow" data-a="ex-judge">Conferir</button></div>';
     } else h += (x.said != null ? '<div class="card soft mt"><div class="small muted">Você disse</div><div class="en">' + esc(x.said || '(em branco)') + '</div></div>' : '') +
       resBox(x.status === 'ok', x.status === 'ok' ? ' Ótimo, você usou a regra da lição.' : ' A sua frase não usou a regra da lição. Veja um exemplo.') +
@@ -1394,6 +1433,7 @@ function renderSettings() {
     '<h3 class="mt">Sotaque</h3>' + seg('accent', [['en-US', 'Americano'], ['en-GB', 'Britânico']]) +
     '<div class="row mt"><button class="btn ghost" data-a="tts-test">' + ICON.play + 'Testar o áudio</button><button class="btn ghost" data-a="tts-test" data-slow="1">' + ICON.slow + 'Testar mais devagar</button></div>' +
     (TTS.log.length ? '<div class="card soft mt"><div class="small muted">O que o aparelho respondeu (' + TTS.voices.filter(v => /^en/i.test(v.lang)).length + ' vozes em inglês)</div><pre class="small" style="white-space:pre-wrap;margin:6px 0 0;font:inherit">' + esc(TTS.log.slice(-12).join('\n')) + '</pre></div>' : '') + '</div>' +
+    micTestHtml() +
     '<div class="sec">Aparência</div><div class="card"><div class="seg">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(o => '<button aria-pressed="' + (getTheme() === o[0]) + '" data-a="theme" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div><p class="small muted" style="margin:10px 0 0">Automático segue o modo claro ou escuro do celular ou computador.</p></div>' +
     '<div class="sec">Situações de trabalho</div><div class="card"><p class="muted small">A trilha começa pelas situações que você marcar.</p><div class="chips">' + C.situations.map(s => '<button class="chip" aria-pressed="' + p.situations.includes(s.id) + '" data-a="sit" data-id="' + s.id + '">' + esc(s.label) + '</button>').join('') + '</div>' +
     '<h3 class="mt">Área <span class="small muted">(opcional)</span></h3><div class="chips">' + C.areas.map(a => '<button class="chip" aria-pressed="' + (p.area === a.id) + '" data-a="area" data-id="' + a.id + '">' + esc(a.label) + '</button>').join('') + '</div></div>' +
@@ -1671,8 +1711,27 @@ function speakIn(text, lang) {
     } catch (e) { res(false); }
   });
 }
+/* falha do microfone num botão Falar: no iPhone explica o que fazer, nos outros avisa rápido */
+function micFail(e) {
+  const m = micMsg(e);
+  if (m) dialog('O microfone não funcionou', '<p>' + esc(m) + '</p><p class="small muted">Enquanto isso, você pode escrever a frase.</p>', [{ t: 'Entendi' }]);
+  else toast('Não deu para usar o microfone agora. Escreva a frase.');
+}
+/* teste do microfone em Ajustes */
+const MT = { busy: false, out: '' };
+function micTestHtml() {
+  let h = '<div class="sec">Microfone</div><div class="card"><p class="small muted" style="margin-top:0">Toque em Testar o microfone e diga “Good morning”. O app mostra o que ouviu.</p>';
+  if (IOS && STANDALONE) h += '<div class="notice"><div>No iPhone, se o microfone não funcionar no app da Tela de Início, use o English at Work pelo Safari, com a mesma conta.</div></div>';
+  if (!SR) h += '<p class="small">' + esc(IOS ? IOS_MSG['service-not-allowed'] : 'Este navegador não reconhece a fala. Use o Chrome ou o Edge para ter a nota de pronúncia.') + '</p>';
+  else h += '<button class="btn ' + (MT.busy ? 'soft' : 'ghost') + ' full" data-a="mic-test" ' + (MT.busy ? 'disabled' : '') + '>' + ICON.mic + (MT.busy ? 'Ouvindo… fale agora' : 'Testar o microfone') + '</button>';
+  if (MT.out && !MT.busy) {
+    if (MT.out.startsWith('ok:')) h += '<div class="res ok mt" role="status">Funcionou. Ouvi: “' + esc(MT.out.slice(3)) + '”.</div>';
+    else h += '<div class="res bad mt" role="status">' + esc(srWhy(MT.out.slice(4))) + '</div>';
+  }
+  return h + '</div>';
+}
 function trMicMsg(e) {
-  const m = e && e.message;
+  const m = e && e.message; if (micMsg(e)) return micMsg(e);
   if (m === 'nosr') return 'Este navegador não reconhece a fala. Use o Chrome ou o Edge, ou digite o texto.';
   if (m === 'not-allowed' || m === 'service-not-allowed') return 'O microfone está bloqueado para o app. Libere o microfone nas permissões do navegador e tente de novo.';
   if (m === 'audio-capture') return 'Não encontrei um microfone. Confira se ele está ligado e escolhido no computador.';
@@ -1747,6 +1806,12 @@ const A = {
   'tr-dir': d => { if (TR.lis || TR.busy) return; if (TR.dir !== d.v) { TR.dir = d.v; TR.out = ''; TR.err = ''; } route(); },
   'tr-swap': () => { if (TR.lis || TR.busy) return; const o = TR.out; TR.dir = TR.dir === 'pt' ? 'en' : 'pt'; TR.text = o; TR.out = ''; TR.err = ''; route(); },
   'tr-go': () => trRun(),
+  'mic-test': async () => {
+    if (MT.busy) return;
+    MT.busy = true; MT.out = ''; route();
+    try { const r = await listen(null, 'en-US'); MT.out = r[0] ? 'ok:' + r[0] : 'err:no-speech'; } catch (e) { MT.out = 'err:' + ((e && e.message) || 'erro'); }
+    MT.busy = false; if (tab === 'ajustes' && !S) route();
+  },
   'tr-mic': async () => { const g = await trHear(trLangs(TR.dir).from, 'box'); if (g) { TR.text = TR.text.trim() ? TR.text.trim() + ' ' + g : g; await trRun(); } },
   'tr-stop': () => { if (Rec.srKill) Rec.srKill(); },
   'tr-say': () => { if (TR.out) speakIn(TR.out, trLangs(TR.dir).to); },
@@ -1840,7 +1905,7 @@ const A = {
   'ex-choose': d => { X.choice = +d.k; exResult(X.choice === 0); route(); },
   'ex-speak': async () => {
     X.listening = true; route();
-    try { const r = await listen(); X.heard = r[0] || ''; } catch (e) { X.noSR = true; X.heard = null; }
+    try { const r = await listen(); X.heard = r[0] || ''; } catch (e) { X.noSR = true; X.heard = null; X.micErr = micMsg(e); }
     X.listening = false; route();
   },
   'ex-judge': () => { const t = $('#exans'); const said = t ? t.value : (X.heard || ''); X.said = said; exResult(judgeSpeak(X.ex, said)); route(); },
@@ -1848,7 +1913,7 @@ const A = {
   'iv-speak': async () => {
     const sb = S.sub; if (sb.listening) { pronStop(); return; }
     sb.listening = true; route();
-    try { const r = await listen(); if (r[0]) sb.ans = sb.spoken = r[0]; } catch (e) { toast('Não deu para usar o microfone agora. Escreva a frase.'); }
+    try { const r = await listen(); if (r[0]) sb.ans = sb.spoken = r[0]; } catch (e) { micFail(e); }
     sb.listening = false; route();
   },
   'iv-check': () => { const t = $('#ans'); if (t) S.sub.ans = t.value; S.sub.judged = null; S.sub.checked = true; route(); },
@@ -1862,7 +1927,7 @@ const A = {
   'rv-speak': async () => {
     const sb = S.sub; if (sb.listening) { pronStop(); return; }
     sb.listening = true; route();
-    try { const r = await listen(); if (r[0]) sb.ans = sb.spoken = r[0]; else toast('Não ouvi a sua voz. Tente de novo ou escreva.'); } catch (e) { toast('Não deu para usar o microfone agora. Escreva a frase.'); }
+    try { const r = await listen(); if (r[0]) sb.ans = sb.spoken = r[0]; else toast('Não ouvi a sua voz. Tente de novo ou escreva.'); } catch (e) { micFail(e); }
     sb.listening = false; route();
   },
   'rv-flip': () => { const sb = S.sub, t = $('#ans'); if (t) sb.ans = t.value; sb.judged = null; sb.flip = true; route(); speak(st.phrases[sb.q[sb.k]].en); },
