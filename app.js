@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.7';
+const VERSION = '0.6.8';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -158,13 +158,22 @@ const minutesOn = d => (st.days[d] ? st.days[d].min : 0);
 const TTS = { ok: 'speechSynthesis' in window, voices: [], token: 0, seq: 0 };
 function loadVoices() { try { TTS.voices = speechSynthesis.getVoices() || []; } catch (e) {} }
 if (TTS.ok) { loadVoices(); try { speechSynthesis.onvoiceschanged = loadVoices; } catch (e) {} }
+/* Vozes de efeito e robóticas que o iPhone e o Mac listam como inglês americano (Bad News, Bubbles,
+   Zarvox, Albert, Fred...). Elas soam distorcidas de propósito e nunca devem ser escolhidas. */
+const BAD_VOICE = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|pipe organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|princess|junior|ralph|kathy|fred|agnes|vicki|victoria|bruce)\b/i;
+/* vozes antigas do iPhone e do Mac (Eloquence): funcionam, mas soam mais artificiais */
+const OLD_VOICE = /^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b|eloquence/i;
+/* vozes naturais conhecidas da Apple: preferidas no iPhone e no Mac */
+const APPLE_GOOD = /^(samantha|aaron|nicky|ava|evan|zoe|allison|susan|tom|nathan|joelle|noelle|daniel|kate|serena|arthur|martha|oliver|stephanie|jamie)\b/i;
+const badVoice = v => BAD_VOICE.test((v.name || '').trim()) || /speech\.synthesis\.voice\.(albert|badnews|bahh|bells|boing|bubbles|cellos|goodnews|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|princess|junior|ralph|kathy|fred)/i.test(v.voiceURI || '');
 function voicesFor() {
   const acc = (st ? st.profile.accent : 'en-US').toLowerCase();
-  const en = TTS.voices.filter(v => /^en[-_]/i.test(v.lang));
+  const all = TTS.voices.filter(v => /^en[-_]/i.test(v.lang)), clean = all.filter(v => !badVoice(v));
+  const en = clean.length ? clean : all;
   const same = en.filter(v => v.lang.replace('_', '-').toLowerCase() === acc);
   /* vozes mais naturais primeiro: as neurais (Natural, Online, Premium, Enhanced, de rede no Android),
      depois as do Google, depois as do próprio sistema */
-  const q = v => { const n = v.name + ' ' + (v.voiceURI || ''); return /natural|neural|online|premium|enhanced|wavenet|studio|-network/i.test(n) ? 2 : /google/i.test(n) ? 1 : 0; };
+  const q = v => { const n = v.name + ' ' + (v.voiceURI || ''); return (/natural|neural|online|premium|enhanced|wavenet|studio|-network/i.test(n) ? 2 : /google/i.test(n) ? 1 : 0) + (APPLE_GOOD.test((v.name || '').trim()) ? 1 : 0) - (OLD_VOICE.test(n) ? 3 : 0); };
   /* o teste silencioso das vozes (calVoices) vale mais que o nome: voz muda fica de fora,
      voz que respeita a velocidade vem antes da que ignora */
   const c = v => { const r = TTS.cal[vkey(v)]; return !r ? (isNetVoice(v) ? 0 : -2) : r.ok === false ? -100 : r.rate ? 4 : -1; };
@@ -180,6 +189,11 @@ function voiceSex(v) { const n = (v.name || '') + ' ' + (v.voiceURI || ''); retu
 /* Escolhe a voz para quem fala no diálogo: uma voz feminina ou masculina no sotaque escolhido.
    Se o aparelho só tem uma voz (comum no Chrome do Android), muda o tom dela para diferenciar. */
 function pickVoice(sex, who) {
+  const pk = pickVoice0(sex, who);
+  if (IOS) pk.pitch = 1;
+  return pk;
+}
+function pickVoice0(sex, who) {
   const vs = voicesFor();
   if (!vs.length) return { v: null, pitch: sex === 'm' ? 0.75 : 1 };
   if (!sex) return { v: vs[(who === 'B' && vs.length > 1) ? 1 : 0], pitch: (who === 'B' && vs.length < 2) ? 1.2 : 1 };
@@ -199,7 +213,7 @@ const vkey = v => v ? (v.voiceURI || v.name) : '';
 const isNetVoice = v => !!v && (v.localService === false || /-network/i.test((v.name || '') + ' ' + (v.voiceURI || '')));
 TTS.cal = (() => { try { return JSON.parse(localStorage.getItem('tts-cal') || '{}'); } catch (e) { return {}; } })();
 const baseRate = () => { const r = st ? +st.profile.rate : 0.9; return r > 0.4 && r < 2 ? r : 0.9; };
-function rateFor(slow) { return Math.round(baseRate() * (slow ? 0.75 : 1) * 100) / 100; }
+function rateFor(slow) { const r = Math.round(baseRate() * (slow ? 0.75 : 1) * 100) / 100; return IOS ? Math.max(0.6, r) : r; }
 const slowRate = () => rateFor(true);
 /* true, false ou null (ainda não testada) */
 const voiceRateOk = v => { if (IOS) return true; const r = TTS.cal[vkey(v)]; return r && r.ok !== false ? !!r.rate : null; };
@@ -249,21 +263,36 @@ document.addEventListener('pointerdown', function first() { document.removeEvent
    aparelho respondeu, para o teste de áudio em Ajustes. */
 TTS.keep = TTS.keep || []; TTS.log = TTS.log || [];
 function ttsLog(m) { TTS.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (TTS.log.length > 30) TTS.log.shift(); }
+/* iPhone: com o modo silencioso ligado, ou depois de usar o microfone, a fala do sintetizador pode
+   tocar sem som (o aparelho diz que começou e terminou, mas nada se ouve). Pedir a sessão de áudio
+   "playback" e tocar um áudio mudo bem curto dentro do toque faz a voz sair pelo alto-falante. */
+const SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+const IOSA = { el: null, played: false };
+function iosAudioOn() {
+  if (!IOS || Rec.sr) return;
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') { navigator.audioSession.type = 'playback'; ttsLog('som do iPhone: modo reprodução'); } } catch (e) {}
+  try {
+    if (!IOSA.el) { const a = document.createElement('audio'); a.src = SILENT_WAV; a.setAttribute('playsinline', ''); a.preload = 'auto'; IOSA.el = a; }
+    const p = IOSA.el.play && IOSA.el.play();
+    if (p && p.then) p.then(() => { if (!IOSA.played) { IOSA.played = true; ttsLog('som do iPhone liberado'); } }).catch(() => {});
+  } catch (e) {}
+}
 function speakOne(text, o, pk) {
   return new Promise(res => {
     try {
       const u = new SpeechSynthesisUtterance(text), v = pk.v;
       if (v) u.voice = v;
+      u.volume = 1;
       u.lang = v ? v.lang : (st ? st.profile.accent : 'en-US');
       u.rate = rateFor(o.slow);
       u.pitch = pk.pitch;
       TTS.keep.push(u);
       let done = false; const fin = r => { if (!done) { done = true; TTS.keep = TTS.keep.filter(x => x !== u); res(r); } };
-      u.onstart = () => ttsLog('começou: ' + text.slice(0, 30));
+      u.onstart = () => ttsLog('começou: ' + (text.length > 60 ? text.slice(0, 60) + '…' : text));
       u.onend = () => { ttsLog('terminou'); fin('ok'); };
-      u.onerror = e => { ttsLog('erro: ' + ((e && e.error) || '?')); fin(e && /interrupted|canceled/.test(e.error) ? 'parado' : 'falhou'); };
+      u.onerror = e => { const why = (e && e.error) || '?'; ttsLog(/interrupted|canceled/.test(why) ? 'áudio anterior parado para o novo começar' : 'erro: ' + why); fin(e && /interrupted|canceled/.test(e.error) ? 'parado' : 'falhou'); };
       const timer = setTimeout(() => fin('ok'), 4000 + text.length * 220); u.addEventListener && 0;
-      ttsLog('falar ' + (o.slow ? 'devagar ' : '') + 'velocidade ' + u.rate + ' voz ' + (v ? vkey(v) : 'padrão'));
+      ttsLog('falar ' + (o.slow ? 'devagar ' : '') + 'velocidade ' + (Math.round(u.rate * 100) / 100) + ' voz ' + (v ? (v.name || vkey(v)) : 'padrão'));
       try { speechSynthesis.resume(); } catch (e) {}
       speechSynthesis.speak(u);
     } catch (e) { ttsLog('erro ao falar: ' + e.message); res('falhou'); }
@@ -284,6 +313,7 @@ function calSoon() { clearTimeout(calLater); calLater = setTimeout(() => { let b
 async function speak(text, o) {
   o = o || {};
   if (!TTS.ok) return false;
+  iosAudioOn();
   calSoon();
   const tok = TTS.token, my = ++TTS.seq, live = () => tok === TTS.token && my === TTS.seq;
   /* parar um áudio e começar outro no mesmo instante faz o Android ignorar o novo */
@@ -320,7 +350,7 @@ function listen(onAudio, lang) {
     if (!SR) { rej(new Error('nosr')); return; }
     /* no iPhone, um áudio do app tocando ou o teste das vozes em silêncio pode travar o reconhecimento */
     calStop();
-    if (IOS) { try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {} }
+    if (IOS) { try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {} try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} }
     let r; try { r = new SR(); } catch (e) { rej(e); return; }
     /* no iPhone o Safari só entrega a frase com resultados parciais ligados */
     r.lang = lang || st.profile.accent; r.interimResults = IOS; r.maxAlternatives = 4; r.continuous = false;
@@ -333,6 +363,8 @@ function listen(onAudio, lang) {
     const finish = (err, val) => {
       if (done) return; done = true; T.forEach(clearTimeout); clearTimeout(quiet); Rec.sr = null; Rec.srKill = null;
       try { r.abort(); } catch (e) {}
+      /* depois do microfone, o iPhone pode deixar o som no fone de chamada: volta ao alto-falante */
+      if (IOS) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
       if (err) rej(err); else res(val);
     };
     const up = () => { evt = true; if (alive) return; alive = true; if (onAudio) onAudio(); };
@@ -1405,12 +1437,12 @@ function renderProgress() {
 /* ---------- ajustes ---------- */
 /* o que o app sabe da voz em uso, dito com franqueza */
 function speedNote() {
-  const st2 = sx => { const pk = pickVoice(sx, 'A'), v = pk.v; if (!v) return null; const ok = voiceRateOk(v); return { ok, same: !sx || voiceSex(v) === sx || !voiceSex(v) }; };
+  const st2 = sx => { const pk = pickVoice(sx, 'A'), v = pk.v; if (!v) return null; const ok = voiceRateOk(v); return { ok, name: (n => /english|google|united|ingl|microsoft|-x-|#|\d/i.test(n) || n.length > 18 ? '' : n)((v.name || '').replace(/\s*\(.*\)\s*$/, '').trim()), same: !sx || voiceSex(v) === sx || !voiceSex(v) }; };
   const f = st2('f'), m = st2('m'), word = r => !r ? 'sem voz' : r.ok === true ? 'muda a velocidade' : r.ok === false ? 'ignora a velocidade' : 'ainda não testada';
   let t;
   if (!f && !m) t = 'Este aparelho não informou nenhuma voz em inglês.';
   else {
-    t = 'Voz feminina: ' + word(f) + '. Voz masculina: ' + word(m) + '.';
+    t = 'Voz feminina' + (f && f.name ? ' (' + f.name + ')' : '') + ': ' + word(f) + '. Voz masculina' + (m && m.name ? ' (' + m.name + ')' : '') + ': ' + word(m) + '.';
     if ((f && f.ok === false) || (m && m.ok === false)) t += ' Onde a voz ignora a velocidade, as três opções soam iguais e o Mais devagar usa pausas entre os trechos. Para mudar de verdade, baixe as vozes em inglês no celular: Configurações > Acessibilidade > Texto para fala > Mecanismo Google > Instalar dados de voz > Inglês (Estados Unidos). Depois toque em Testar as vozes de novo.';
     else if (f && f.ok === true && (!m || m.ok === true)) t += ' As três opções e o Mais devagar valem em todo o app.';
     if (calBusy) t = 'Testando as vozes do celular em silêncio…';
@@ -1432,6 +1464,7 @@ function renderSettings() {
     '<h3 class="mt">Velocidade do áudio</h3>' + seg('rate', RATES) + speedNote() +
     '<h3 class="mt">Sotaque</h3>' + seg('accent', [['en-US', 'Americano'], ['en-GB', 'Britânico']]) +
     '<div class="row mt"><button class="btn ghost" data-a="tts-test">' + ICON.play + 'Testar o áudio</button><button class="btn ghost" data-a="tts-test" data-slow="1">' + ICON.slow + 'Testar mais devagar</button></div>' +
+    (IOS ? '<p class="small muted mt">Não ouviu nada no iPhone? Aumente o volume pelos botões laterais enquanto o áudio toca, tire o modo silencioso (chave na lateral ou botão de Ação) e confira se não há fone Bluetooth conectado. Depois toque em Testar o áudio de novo.</p>' : '') +
     (TTS.log.length ? '<div class="card soft mt"><div class="small muted">O que o aparelho respondeu (' + TTS.voices.filter(v => /^en/i.test(v.lang)).length + ' vozes em inglês)</div><pre class="small" style="white-space:pre-wrap;margin:6px 0 0;font:inherit">' + esc(TTS.log.slice(-12).join('\n')) + '</pre></div>' : '') + '</div>' +
     micTestHtml() +
     '<div class="sec">Aparência</div><div class="card"><div class="seg">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(o => '<button aria-pressed="' + (getTheme() === o[0]) + '" data-a="theme" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div><p class="small muted" style="margin:10px 0 0">Automático segue o modo claro ou escuro do celular ou computador.</p></div>' +
@@ -1700,6 +1733,7 @@ function speakIn(text, lang) {
   if (/^en/i.test(lang)) return speak(text);
   return new Promise(res => {
     if (!TTS.ok) { res(false); return; }
+    iosAudioOn();
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
