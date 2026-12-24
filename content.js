@@ -82,7 +82,7 @@ window.CONTENT = (function () {
     { id: 'm2a', module: 2, title: 'Como foi o fim de semana', g: 'g3', gLine: 1, gMark: 'went',
       lines: [
         L('A', 'How was your weekend?', 'Como foi o seu fim de semana?'),
-        L('B', 'Pretty good, thanks. I went to the beach with my family.', 'Muito bom, obrigado. Fui à praia com a minha família.'),
+        L('B', 'Pretty good, thanks. I went to the beach with my family.', 'Bem legal, obrigado. Fui à praia com a minha família.'),
         L('A', 'Nice! Did you stay long?', 'Que legal! Você ficou muito tempo?'),
         L('B', 'Just two days. We came back on Sunday night.', 'Só dois dias. Voltamos no domingo à noite.'),
         L('A', 'Mine was quiet. I just rested and watched a movie.', 'O meu foi tranquilo. Só descansei e vi um filme.'),
@@ -112,7 +112,7 @@ window.CONTENT = (function () {
       lines: [
         L('A', 'I think we should change the delivery date.', 'Acho que devemos mudar a data de entrega.'),
         L('B', 'I see your point, but the client needs it on Monday.', 'Entendo o seu ponto, mas o cliente precisa na segunda-feira.'),
-        L('A', 'Would it be possible to send part of it first?', 'Seria possível enviar uma parte primeiro?'),
+        L('A', 'Would it be possible to send part of the order first?', 'Seria possível enviar uma parte do pedido primeiro?'),
         L('B', 'That could work. Could you repeat the numbers, please?', 'Isso pode funcionar. Você poderia repetir os números, por favor?'),
         L('A', 'Sure. Sixty percent on Monday and the rest on Thursday.', 'Claro. Sessenta por cento na segunda e o resto na quinta.'),
         L('B', 'I agree. Would you send me a summary after the meeting?', 'Concordo. Você me mandaria um resumo depois da reunião?'),
@@ -124,7 +124,7 @@ window.CONTENT = (function () {
         L('B', 'Sorry, you broke up a little. Could you say that again?', 'Desculpe, sua voz cortou um pouco. Pode repetir?'),
         L('A', 'Sure. I said the deadline is Friday.', 'Claro. Eu disse que o prazo é sexta-feira.'),
         L('B', 'Got it, thanks. I think my connection is slow.', 'Entendi, obrigado. Acho que a minha conexão está lenta.'),
-        L('A', 'No worries. Let me turn off my camera.', 'Sem problema. Vou desligar a minha câmera.'),
+        L('A', 'No worries. Let me turn off my camera.', 'Sem problema. Deixa eu desligar a minha câmera.'),
         L('B', "That's much better now.", 'Agora está muito melhor.')
       ], repeat: [0, 1, 2, 3, 4], round: [0, 1, 3, 4] },
     { id: 'm4b', module: 4, title: 'Confirmar o que você entendeu', g: 'g8', gLine: 2, gMark: 'what the new time is',
@@ -147,10 +147,10 @@ window.CONTENT = (function () {
       ], repeat: [0, 1, 3, 4, 5], round: [0, 1, 2, 5] },
     { id: 'm5b', module: 5, title: 'Cobrar retorno com educação', g: 'g10', gLine: 2, gMark: 'Please confirm',
       lines: [
-        L('A', 'Hi Sarah, just following up on my last message.', 'Oi Sarah, só retomando a minha última mensagem.'),
+        L('A', 'Hi Sarah, just following up on my last message.', 'Oi Sarah, só reforçando a minha última mensagem.'),
         L('B', 'Sorry for the delay! It has been a busy week.', 'Desculpe a demora! A semana foi corrida.'),
         L('A', 'No problem. Please confirm the order by Wednesday.', 'Sem problema. Por favor, confirme o pedido até quarta-feira.'),
-        L('B', 'I will. Please send me the final price first.', 'Confirmo, sim. Por favor, me mande o preço final antes.'),
+        L('B', 'I will. Please send me the final price first.', 'Vou confirmar, sim. Por favor, me mande o preço final antes.'),
         L('A', 'Sure. Let me know if you have any questions.', 'Claro. Me avise se tiver alguma dúvida.'),
         L('B', "Thanks, I'll check it today.", 'Valeu, vou ver hoje.')
       ], repeat: [0, 1, 2, 3, 4], round: [0, 2, 3, 4] },
@@ -166,7 +166,7 @@ window.CONTENT = (function () {
       ], repeat: [0, 2, 4, 5, 6], round: [0, 2, 4, 6] },
     { id: 'm6b', module: 6, title: 'Mostrar números', g: 'g12', gLine: 2, gMark: 'increased by fifteen percent',
       lines: [
-        L('A', 'Let me show you the main numbers.', 'Deixa eu mostrar os números principais.'),
+        L('A', 'Let me show you the main numbers.', 'Deixa eu te mostrar os números principais.'),
         L('B', 'Go ahead.', 'Pode falar.'),
         L('A', 'Sales increased by fifteen percent in the last quarter.', 'As vendas aumentaram quinze por cento no último trimestre.'),
         L('B', 'And what about costs?', 'E os custos?'),
@@ -189,8 +189,8 @@ window.CONTENT = (function () {
         L('B', "Of course. What's the problem?", 'Claro. Qual é o problema?'),
         L('A', 'The supplier wants a higher price.', 'O fornecedor quer um preço mais alto.'),
         L('B', 'You should ask for a longer contract in exchange.', 'Você deveria pedir um contrato mais longo em troca.'),
-        L('A', 'Good idea. They might accept that.', 'Boa ideia. Eles podem aceitar isso.'),
-        L('B', 'You might also ask for faster delivery.', 'Você também poderia pedir uma entrega mais rápida.'),
+        L('A', 'Good idea. They might accept that.', 'Boa ideia. Talvez eles aceitem isso.'),
+        L('B', 'You might also ask for faster delivery.', 'Talvez você também possa pedir uma entrega mais rápida.'),
         L('A', "Thanks, that's really helpful.", 'Obrigado, isso ajuda muito.')
       ], repeat: [0, 2, 3, 4, 6], round: [2, 3, 4, 5] },
 
@@ -202,7 +202,7 @@ window.CONTENT = (function () {
         L('A', 'Did she say anything about the new project?', 'Ela falou alguma coisa sobre o projeto novo?'),
         L('B', 'Yes. She was looking at the numbers and asked a lot of questions.', 'Sim. Ela estava olhando os números e fez muitas perguntas.'),
         L('A', 'Were people worried?', 'O pessoal ficou preocupado?'),
-        L('B', 'A little. But in the end, we agreed on a plan.', 'Um pouco. Mas no fim, chegamos a um plano.'),
+        L('B', 'A little. But in the end, we agreed on a plan.', 'Um pouco. Mas no fim, chegamos a um acordo sobre o plano.'),
         L('A', 'Good. Could you send me the notes?', 'Ótimo. Você pode me mandar as anotações?')
       ], repeat: [0, 1, 3, 5, 6], round: [1, 2, 3, 5] },
     { id: 'i8b', module: 8, title: 'Como era antes e como é agora', g: 'g16', gLine: 1, gMark: 'used to approve',
@@ -240,7 +240,7 @@ window.CONTENT = (function () {
         L('A', 'Could you tell me more about this service?', 'Você poderia me falar mais sobre este serviço?'),
         L('B', "Sure. It's a tool that tracks every delivery in real time.", 'Claro. É uma ferramenta que acompanha cada entrega em tempo real.'),
         L('A', 'Who uses it on your side?', 'Quem usa do lado de vocês?'),
-        L('B', 'The analysts who plan the routes use it every day.', 'Os analistas que planejam as rotas usam todos os dias.'),
+        L('B', 'The analysts who plan the routes use it every day.', 'Os analistas que planejam as rotas usam a ferramenta todos os dias.'),
         L('A', 'And can my team see the reports?', 'E o meu time pode ver os relatórios?'),
         L('B', 'Yes. You get a dashboard which shows all your orders.', 'Sim. Vocês recebem um painel que mostra todos os seus pedidos.'),
         L('A', 'That sounds useful. Can we try it for a month?', 'Parece útil. Podemos testar por um mês?')
@@ -272,7 +272,7 @@ window.CONTENT = (function () {
         L('A', 'Do I have to come to the office every day?', 'Eu preciso vir ao escritório todo dia?'),
         L('B', "No, you don't have to. You can work from home on Fridays.", 'Não, não precisa. Você pode trabalhar de casa às sextas.'),
         L('A', 'Good to know. Anything else?', 'Bom saber. Mais alguma coisa?'),
-        L('B', "You must wear your badge in the factory. It's a rule.", 'Você tem que usar o crachá na fábrica. É uma regra.'),
+        L('B', "You must wear your badge in the factory. It's a rule.", 'Você deve usar o crachá na fábrica. É uma regra.'),
         L('A', 'Got it. Thanks for explaining.', 'Entendi. Obrigado por explicar.')
       ], repeat: [0, 1, 3, 5, 6], round: [1, 2, 3, 5] },
 
@@ -280,7 +280,7 @@ window.CONTENT = (function () {
     { id: 'a12a', module: 12, title: 'Analisar um negócio que deu errado', g: 'g23', gLine: 1, gMark: 'If we had answered faster, we would have kept',
       lines: [
         L('A', 'We lost the contract with the Chilean client.', 'Perdemos o contrato com o cliente chileno.'),
-        L('B', 'I know. If we had answered faster, we would have kept it.', 'Eu sei. Se tivéssemos respondido mais rápido, teríamos mantido o contrato.'),
+        L('B', 'I know. If we had answered faster, we would have kept the contract.', 'Eu sei. Se tivéssemos respondido mais rápido, teríamos mantido o contrato.'),
         L('A', 'Do you think the price was the problem?', 'Você acha que o problema foi o preço?'),
         L('B', "Partly. They wouldn't have left if we had offered more flexible terms.", 'Em parte. Eles não teriam saído se tivéssemos oferecido condições mais flexíveis.'),
         L('A', 'What can we learn from this?', 'O que podemos aprender com isso?'),
@@ -330,9 +330,9 @@ window.CONTENT = (function () {
     { id: 'a14b', module: 14, title: 'Deduzir o que aconteceu', g: 'g28', gLine: 1, gMark: 'must have been',
       lines: [
         L('A', "The client hasn't replied to any of our emails.", 'O cliente não respondeu nenhum dos nossos e-mails.'),
-        L('B', 'They must have been very busy with the year-end closing.', 'Eles devem ter estado muito ocupados com o fechamento do ano.'),
+        L('B', 'They must have been very busy with the year-end closing.', 'Eles devem ter ficado muito ocupados com o fechamento do ano.'),
         L('A', 'Or our message might have gone to spam.', 'Ou a nossa mensagem pode ter caído no spam.'),
-        L('B', "That's possible. They can't have ignored us on purpose.", 'É possível. Eles não podem ter nos ignorado de propósito.'),
+        L('B', "That's possible. They can't have ignored us on purpose.", 'É possível. Não é possível que eles tenham nos ignorado de propósito.'),
         L('A', 'Should I call them?', 'Devo ligar para eles?'),
         L('B', 'Yes. A call might be the quickest way to find out.', 'Sim. Uma ligação pode ser o jeito mais rápido de descobrir.'),
         L('A', "OK, I'll call their manager this afternoon.", 'Certo, vou ligar para a gerente deles hoje à tarde.')
@@ -390,7 +390,7 @@ window.CONTENT = (function () {
     { id: 'f17a', module: 17, title: 'Ganhar tempo para pensar', g: 'g33', gLine: 1, gMark: "That's a good question",
       lines: [
         L('A', 'So, can you give us a final price today?', 'Então, você pode nos dar um preço final hoje?'),
-        L('B', "That's a good question. Let me think about it for a second.", 'Boa pergunta. Deixa eu pensar um segundo.'),
+        L('B', "That's a good question. Let me think about it for a second.", 'Boa pergunta. Deixa eu pensar nisso um segundo.'),
         L('A', 'Sure, take your time.', 'Claro, fique à vontade.'),
         L('B', 'Well, it depends on the volume. How many units do you need?', 'Bem, depende do volume. De quantas unidades vocês precisam?'),
         L('A', 'Around five thousand per month.', 'Cerca de cinco mil por mês.'),
@@ -498,7 +498,7 @@ window.CONTENT = (function () {
       lines: [
         L('A', 'When does the truck leave?', 'Quando o caminhão sai?'),
         L('B', 'At four. Which address should we use?', 'Às quatro. Qual endereço devemos usar?'),
-        L('A', 'The new warehouse. How long does the trip take?', 'O do armazém novo. Quanto tempo leva a viagem?'),
+        L('A', 'The one for the new warehouse. How long does the trip take?', 'O que vai para o armazém novo. Quanto tempo leva a viagem?'),
         L('B', 'About two hours. How many pallets are we sending?', 'Cerca de duas horas. Quantos paletes estamos mandando?'),
         L('A', 'Twelve. Who will sign for the delivery?', 'Doze. Quem vai assinar o recebimento?'),
         L('B', 'The warehouse manager, Paulo.', 'O gerente do armazém, o Paulo.')
@@ -563,7 +563,7 @@ window.CONTENT = (function () {
         L('A', "Let me introduce myself. I'm Bruno, from quality.", 'Deixe eu me apresentar. Sou o Bruno, da qualidade.'),
         L('B', 'Nice to meet you. Please, help yourself to coffee.', 'Prazer. Fique à vontade para pegar café.'),
         L('A', 'Thanks. Do the quality and production teams work together?', 'Obrigado. Os times de qualidade e produção trabalham juntos?'),
-        L('B', 'Yes, we help each other every day.', 'Sim, nos ajudamos todos os dias.'),
+        L('B', 'Yes, we help each other every day.', 'Sim, nós nos ajudamos todos os dias.'),
         L('A', 'Did you set up this dashboard yourself?', 'Você mesmo montou este painel?'),
         L('B', 'I did it myself, but the team tested it.', 'Eu mesmo fiz, mas o time testou.')
       ], repeat: [0, 1, 3, 4, 5], round: [0, 1, 3, 5] },
@@ -635,7 +635,7 @@ window.CONTENT = (function () {
     { id: 'k59', module: 21, title: 'Contar o que mudou no trabalho', g: 'g59', gLine: 0, gMark: 'Actually',
       lines: [
         L('A', "Actually, I don't work in sales anymore.", 'Na verdade, eu não trabalho mais em vendas.'),
-        L('B', 'Really? What do you do currently?', 'Sério? O que você faz atualmente?'),
+        L('B', 'Really? What do you do now?', 'Sério? E o que você faz agora?'),
         L('A', "I'm in logistics now. I attended a long training last month.", 'Agora estou em logística. Participei de um treinamento longo no mês passado.'),
         L('B', 'Do you intend to stay in that area?', 'Você pretende ficar nessa área?'),
         L('A', "Yes. We also had to push back a big project, so I'm busy.", 'Sim. Também tivemos que adiar um projeto grande, então estou ocupado.'),
@@ -797,9 +797,9 @@ window.CONTENT = (function () {
       speak: { pt: 'Peça com educação para alguém falar mais devagar.', model: 'Could you speak more slowly, please?' } },
     { id: 'g7', module: 4, title: 'Frases prontas de ligação',
       short: 'Em chamadas, algumas frases se repetem sempre. Aprenda-as prontas: Can you hear me? You broke up. Could you say that again? Let me share my screen.',
-      ex: [E('Can you hear me?', 'Você está me ouvindo?'), E('Sorry, you broke up a little.', 'Desculpe, sua voz cortou um pouco.'), E('Let me share my screen.', 'Vou compartilhar a minha tela.')],
-      order: [O('Você consegue ver a minha tela?', ['Can', 'you', 'see', 'my', 'screen'], '?'), O('Vou desligar a minha câmera.', ['Let', 'me', 'turn', 'off', 'my', 'camera'])],
-      gap: [G('Sorry, you ___ up a little.', ['broke', 'break', 'broken'], 'Desculpe, sua voz cortou um pouco.'), G('___ me share my screen.', ['Let', 'Make', 'Allow'], 'Vou compartilhar a minha tela.')],
+      ex: [E('Can you hear me?', 'Você está me ouvindo?'), E('Sorry, you broke up a little.', 'Desculpe, sua voz cortou um pouco.'), E('Let me share my screen.', 'Deixa eu compartilhar a minha tela.')],
+      order: [O('Você consegue ver a minha tela?', ['Can', 'you', 'see', 'my', 'screen'], '?'), O('Deixa eu desligar a minha câmera.', ['Let', 'me', 'turn', 'off', 'my', 'camera'])],
+      gap: [G('Sorry, you ___ up a little.', ['broke', 'break', 'broken'], 'Desculpe, sua voz cortou um pouco.'), G('___ me share my screen.', ['Let', 'Make', 'Allow'], 'Deixa eu compartilhar a minha tela.')],
       fix: F('You can hear me?', ['Can you hear me?', 'Can you hearing me?', 'Do you can hear me?'], 'Você está me ouvindo?'),
       speak: { pt: 'Diga que a sua conexão está lenta.', model: 'My connection is slow.' } },
     { id: 'g8', module: 4, title: 'Perguntas indiretas',
@@ -846,7 +846,7 @@ window.CONTENT = (function () {
       speak: { pt: 'Proponha: se o cliente aprovar hoje, vocês enviam amanhã.', model: 'If the client approves today, we will send it tomorrow.' } },
     { id: 'g14', module: 7, title: 'Should e might',
       short: 'Should dá um conselho (you should ask for a discount). Might mostra uma possibilidade (they might accept). Depois dos dois, o verbo vem sem to.',
-      ex: [E('You should ask for a longer contract.', 'Você deveria pedir um contrato mais longo.'), E('They might accept that.', 'Eles podem aceitar isso.'), E('You might also ask for faster delivery.', 'Você também poderia pedir uma entrega mais rápida.')],
+      ex: [E('You should ask for a longer contract.', 'Você deveria pedir um contrato mais longo.'), E('They might accept that.', 'Talvez eles aceitem isso.'), E('You might also ask for faster delivery.', 'Talvez você também possa pedir uma entrega mais rápida.')],
       order: [O('Você deveria falar com o fornecedor.', ['You', 'should', 'talk', 'to', 'the', 'supplier']), O('O cliente pode mudar a data.', ['The', 'client', 'might', 'change', 'the', 'date'])],
       gap: [G('You ___ check the contract first.', ['should', 'should to', 'shoulds'], 'Você deveria conferir o contrato primeiro.'), G('The truck ___ arrive late today.', ['might', 'might to', 'mights'], 'O caminhão pode chegar atrasado hoje.')],
       fix: F('You should to call the client.', ['You should call the client.', 'You should calling the client.', 'You shoulds call the client.'], 'Você deveria ligar para o cliente.'),
@@ -883,7 +883,7 @@ window.CONTENT = (function () {
       speak: { pt: 'Avise que o pedido foi enviado hoje.', model: 'The order was shipped today.' } },
     { id: 'g19', module: 10, title: 'Who, which e that',
       short: 'Para explicar quem ou o quê, junte as frases com who (pessoas), which (coisas) ou that (os dois): the analysts who plan the routes, a tool that tracks deliveries.',
-      ex: [E("It's a tool that tracks every delivery.", 'É uma ferramenta que acompanha cada entrega.'), E('The analysts who plan the routes use it every day.', 'Os analistas que planejam as rotas usam todos os dias.'), E('You get a dashboard which shows all your orders.', 'Vocês recebem um painel que mostra todos os seus pedidos.')],
+      ex: [E("It's a tool that tracks every delivery.", 'É uma ferramenta que acompanha cada entrega.'), E('The analysts who plan the routes use it every day.', 'Os analistas que planejam as rotas usam a ferramenta todos os dias.'), E('You get a dashboard which shows all your orders.', 'Vocês recebem um painel que mostra todos os seus pedidos.')],
       order: [O('É um sistema que mostra os pedidos.', ['It', 'is', 'a', 'system', 'that', 'shows', 'the', 'orders']), O('Ela é a gerente que aprovou o projeto.', ['She', 'is', 'the', 'manager', 'who', 'approved', 'the', 'project'])],
       gap: [G('The client ___ called you is on the phone.', ['who', 'which', 'what'], 'O cliente que ligou para você está no telefone.'), G('This is the report ___ shows the costs.', ['that', 'who', 'what'], 'Este é o relatório que mostra os custos.')],
       fix: F('The supplier which called is from Chile.', ['The supplier who called is from Chile.', 'The supplier what called is from Chile.', 'The supplier whose called is from Chile.'], 'O fornecedor que ligou é do Chile.'),
@@ -913,7 +913,7 @@ window.CONTENT = (function () {
     /* ---------- Avançado ---------- */
     { id: 'g23', module: 12, title: 'Condicional do passado',
       short: 'Para falar de algo que não aconteceu e do resultado que teria tido: if + had + particípio, e would have + particípio. If we had answered faster, we would have kept the client.',
-      ex: [E('If we had answered faster, we would have kept it.', 'Se tivéssemos respondido mais rápido, teríamos mantido o contrato.'), E("They wouldn't have left if we had offered better terms.", 'Eles não teriam saído se tivéssemos oferecido condições melhores.'), E('If I had known, I would have called you.', 'Se eu soubesse, teria ligado para você.')],
+      ex: [E('If we had answered faster, we would have kept the contract.', 'Se tivéssemos respondido mais rápido, teríamos mantido o contrato.'), E("They wouldn't have left if we had offered better terms.", 'Eles não teriam saído se tivéssemos oferecido condições melhores.'), E('If I had known, I would have called you.', 'Se eu soubesse, teria ligado para você.')],
       order: [O('Se tivéssemos planejado, teríamos economizado dinheiro.', ['If', 'we', 'had', 'planned', 'we', 'would', 'have', 'saved', 'money']), O('Eu teria ido se você tivesse me avisado.', ['I', 'would', 'have', 'gone', 'if', 'you', 'had', 'told', 'me'])],
       gap: [G('If we had left earlier, we ___ have missed the flight.', ["wouldn't", "won't", "didn't"], 'Se tivéssemos saído mais cedo, não teríamos perdido o voo.'), G('If she ___ the email, she would have answered.', ['had seen', 'saw', 'has seen'], 'Se ela tivesse visto o e-mail, teria respondido.')],
       fix: F('If I would have known, I would have helped.', ['If I had known, I would have helped.', 'If I knew, I would have help.', 'If I had knew, I would helped.'], 'Se eu soubesse, teria ajudado.'),
@@ -1199,7 +1199,7 @@ window.CONTENT = (function () {
     speak: [
       { lv: 'b', en: 'Nice to meet you.', pt: 'Prazer em conhecer você.' },
       { lv: 'b', en: 'Can you hear me?', pt: 'Você está me ouvindo?' },
-      { lv: 'f', en: "That's a good question. Let me think about it for a second.", pt: 'Boa pergunta. Deixa eu pensar um segundo.' }
+      { lv: 'f', en: "That's a good question. Let me think about it for a second.", pt: 'Boa pergunta. Deixa eu pensar nisso um segundo.' }
     ]
   };
 

@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.8';
+const VERSION = '0.6.9';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -168,8 +168,11 @@ const APPLE_GOOD = /^(samantha|aaron|nicky|ava|evan|zoe|allison|susan|tom|nathan
 const badVoice = v => BAD_VOICE.test((v.name || '').trim()) || /speech\.synthesis\.voice\.(albert|badnews|bahh|bells|boing|bubbles|cellos|goodnews|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|princess|junior|ralph|kathy|fred)/i.test(v.voiceURI || '');
 function voicesFor() {
   const acc = (st ? st.profile.accent : 'en-US').toLowerCase();
+  if (!TTS.voices.length) loadVoices();
   const all = TTS.voices.filter(v => /^en[-_]/i.test(v.lang)), clean = all.filter(v => !badVoice(v));
-  const en = clean.length ? clean : all;
+  /* as vozes antigas do iPhone (Eddy, Reed, Grandma...) soam robóticas: só entram se não houver outra */
+  const modern = clean.filter(v => !OLD_VOICE.test((v.name || '') + ' ' + (v.voiceURI || '')));
+  const en = modern.length ? modern : clean.length ? clean : all;
   const same = en.filter(v => v.lang.replace('_', '-').toLowerCase() === acc);
   /* vozes mais naturais primeiro: as neurais (Natural, Online, Premium, Enhanced, de rede no Android),
      depois as do Google, depois as do próprio sistema */
@@ -183,8 +186,8 @@ function voicesFor() {
 /* Gênero de uma voz do aparelho, pelo nome dela. Os navegadores não informam o gênero, então
    o app reconhece os nomes mais comuns (Windows, Mac, iPhone, Chrome e as vozes do Google no Android).
    Devolve 'f', 'm' ou '' quando não sabe. */
-const VOICE_F = /female|woman|zira|aria|jenny|samantha|karen|moira|tessa|fiona|victoria|allison|\bava\b|susan|serena|\bkate\b|hazel|libby|sonia|natasha|catherine|nicky|joanna|salli|kendra|kimberly|\bivy\b|\bemma\b|\bamy\b|michelle|clara|heera|veena|ana\b|-x-(sfg|iob|iog|tpc|tpf|gba|gbc|gbg|afa|aua|auc)/i;
-const VOICE_M = /\bmale\b|david|\bmark\b|\bguy\b|\balex\b|daniel|\bfred\b|aaron|arthur|oliver|george|ryan|thomas|\btom\b|james|brian|matthew|joey|justin|russell|\beric\b|christopher|roger|steffan|andrew|william|rishi|gordon|liam|-x-(iol|iom|tpd|gbd|rjs|aub|aud)/i;
+const VOICE_F = /female|woman|zira|aria|jenny|samantha|karen|moira|tessa|fiona|victoria|allison|\bava\b|susan|serena|\bkate\b|hazel|libby|sonia|natasha|catherine|nicky|joanna|salli|kendra|kimberly|\bivy\b|\bemma\b|\bamy\b|michelle|clara|heera|veena|ana\b|\bzoe\b|joelle|noelle|martha|stephanie|\bkathy\b|\bflo\b|grandma|\bsandy\b|shelley|-x-(sfg|iob|iog|tpc|tpf|gba|gbc|gbg|afa|aua|auc)/i;
+const VOICE_M = /\bmale\b|david|\bmark\b|\bguy\b|\balex\b|daniel|\bfred\b|aaron|arthur|oliver|george|ryan|thomas|\btom\b|james|brian|matthew|joey|justin|russell|\beric\b|christopher|roger|steffan|andrew|william|rishi|gordon|liam|\bevan\b|nathan|\beddy\b|\breed\b|rocko|grandpa|junior|ralph|albert|-x-(iol|iom|tpd|gbd|rjs|aub|aud)/i;
 function voiceSex(v) { const n = (v.name || '') + ' ' + (v.voiceURI || ''); return VOICE_F.test(n) ? 'f' : VOICE_M.test(n) ? 'm' : ''; }
 /* Escolhe a voz para quem fala no diálogo: uma voz feminina ou masculina no sotaque escolhido.
    Se o aparelho só tem uma voz (comum no Chrome do Android), muda o tom dela para diferenciar. */
@@ -195,12 +198,12 @@ function pickVoice(sex, who) {
 }
 function pickVoice0(sex, who) {
   const vs = voicesFor();
-  if (!vs.length) return { v: null, pitch: sex === 'm' ? 0.75 : 1 };
-  if (!sex) return { v: vs[(who === 'B' && vs.length > 1) ? 1 : 0], pitch: (who === 'B' && vs.length < 2) ? 1.2 : 1 };
+  if (!vs.length) return { v: null, pitch: sex === 'm' ? 0.85 : 1 };
+  if (!sex) return { v: vs[(who === 'B' && vs.length > 1) ? 1 : 0], pitch: (who === 'B' && vs.length < 2) ? 1.15 : 1 };
   const exact = vs.find(v => voiceSex(v) === sex);
   if (exact) return { v: exact, pitch: 1 };
   const unknown = vs.find(v => !voiceSex(v)), v = unknown || vs[0], vsx = voiceSex(v) || 'f';
-  return { v, pitch: sex === vsx ? 1 : sex === 'm' ? 0.75 : 1.3 };
+  return { v, pitch: sex === vsx ? 1 : sex === 'm' ? 0.85 : 1.15 };
 }
 /* ---------- velocidade: um só cálculo para o app todo ----------
    Ajustes guarda a velocidade (Devagar 0,75 · Normal 0,9 · Natural 1,1). "Mais devagar" é 75% dela.
@@ -975,7 +978,7 @@ function startPractice(rules, withSpeak) {
   q = shuffle(q).slice(0, 10);
   if (withSpeak && rules.length === 1) q.push(exList(rules[0], ['speak'])[0]);
   rules.forEach(r => { gs(r.id).seen = true; });
-  sub = Object.assign(sub || {}, { practice: { q, k: 0, right: 0, title: rules.length === 1 ? rules[0].title : 'Regras com mais erros', back: rules.length === 1 ? rules[0].id : null } });
+  sub = Object.assign(sub || {}, { practice: { q, k: 0, right: 0, start: Date.now(), title: rules.length === 1 ? rules[0].title : 'Regras com mais erros', back: rules.length === 1 ? rules[0].id : null } });
   X = newX(q[0], nextPractice);
   save(); route(); scrollTop();
 }
@@ -984,7 +987,9 @@ function nextPractice() {
   if (X && X.first === 'ok') P.right++;
   P.k++;
   X = P.k < P.q.length ? newX(P.q[P.k], nextPractice) : null;
-  route(); scrollTop();
+  /* os minutos da prática de gramática contam para a meta do dia */
+  if (P.k >= P.q.length) roundMinutes(P);
+  save(); route(); scrollTop();
 }
 function renderPractice() {
   const P = sub.practice;
@@ -1066,7 +1071,7 @@ function creditNow(o) { if (!o || !o.start) return; const m = Math.floor((Date.n
 function flushStudy() {
   if (!user || !st) return;
   if (S && !S.end) creditNow(S);
-  ['vr', 'fa', 'es'].forEach(k => { const R = sub && sub[k]; if (R && R.k > 0 && R.k < R.q.length) creditNow(R); });
+  ['vr', 'fa', 'es', 'practice'].forEach(k => { const R = sub && sub[k]; if (R && R.k > 0 && R.k < R.q.length) creditNow(R); });
   st.updated = Date.now();
   try { localStorage.setItem(skey(), JSON.stringify(st)); } catch (e) {}
   clearTimeout(saveT); Auth.saveState(user.uid, st, user);
@@ -1734,15 +1739,18 @@ function speakIn(text, lang) {
   return new Promise(res => {
     if (!TTS.ok) { res(false); return; }
     iosAudioOn();
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
+    /* parar um áudio e começar outro no mesmo instante faz o aparelho ignorar o novo */
+    let busy = false; try { busy = speechSynthesis.speaking || speechSynthesis.pending; if (busy) speechSynthesis.cancel(); } catch (e) {}
+    const go = () => { try {
+      const u = new SpeechSynthesisUtterance(text); TTS.keep.push(u);
+      const done = r => { TTS.keep = TTS.keep.filter(x => x !== u); res(r); };
       const v = TTS.voices.find(x => /^pt[-_]br/i.test(x.lang)) || TTS.voices.find(x => /^pt/i.test(x.lang));
       if (v) u.voice = v;
-      u.lang = v ? v.lang : 'pt-BR'; u.rate = 1;
-      u.onend = () => res(true); u.onerror = () => res(false);
+      u.lang = v ? v.lang : 'pt-BR'; u.rate = 1; u.volume = 1;
+      u.onend = () => done(true); u.onerror = () => done(false);
       speechSynthesis.speak(u);
-    } catch (e) { res(false); }
+    } catch (e) { res(false); } };
+    if (busy) setTimeout(go, 150); else go();
   });
 }
 /* falha do microfone num botão Falar: no iPhone explica o que fazer, nos outros avisa rápido */
@@ -1870,13 +1878,13 @@ const A = {
     authErr = ''; try { busy = true; const u = await Auth.google(); busy = false; if (u) afterLogin(u, false); } catch (e) { busy = false; authErr = e.message; renderAuth(); }
   },
   resend: async () => { try { await Auth.resendVerify(); toast('Link de confirmação enviado.'); } catch (e) { toast('Não foi possível enviar agora.'); } },
-  'lvl-start': () => { OB.i = 0; OB.opts = null; OB.pick = null; renderLevel(); setTimeout(() => speak(C.levelTest.listen[0].en), 250); },
+  'lvl-start': () => { OB.i = 0; OB.opts = null; OB.pick = null; renderLevel(); speak(C.levelTest.listen[0].en); },
   'lvl-skip': () => { OB.skipped = true; OB.i = C.levelTest.listen.length + C.levelTest.speak.length; renderLevel(); scrollTop(); },
   'lvl-pick': d => { OB.pick = +d.k; if (OB.pick === 0) { OB.right++; OB.hits[C.levelTest.listen[OB.i].lv]++; } renderLevel(); },
   'lvl-next': () => {
     if (OB.P && OB.P.phase === 'done' && (OB.P.mode === 'score' && OB.P.score >= 70)) { OB.right++; OB.hits[C.levelTest.speak[OB.i - C.levelTest.listen.length].lv]++; }
     recClear(); OB.i++; OB.opts = null; OB.pick = null; OB.P = null; renderLevel(); scrollTop();
-    const nq = C.levelTest.listen[OB.i]; if (nq) setTimeout(() => speak(nq.en), 250);
+    const nq = C.levelTest.listen[OB.i]; if (nq) speak(nq.en);
   },
   'lvl-done': d => {
     const rec = OB.skipped ? null : lvlRec();
@@ -1987,7 +1995,7 @@ const A = {
   gorule: d => { tab = 'gramatica'; sub = { rule: d.id }; history.replaceState(null, '', '#gramatica'); route(); scrollTop(); },
   practice: d => startPractice([ruleById(d.id)], true),
   weak: () => { const r = C.rules.filter(x => st.grammar[x.id] && st.grammar[x.id].wrong).sort((a, b) => (st.grammar[b.id].wrong / (st.grammar[b.id].right + st.grammar[b.id].wrong)) - (st.grammar[a.id].wrong / (st.grammar[a.id].right + st.grammar[a.id].wrong))).slice(0, 3); startPractice(r, false); },
-  'prac-exit': () => { const b = sub && sub.practice && sub.practice.back; sub = b ? { rule: b } : null; X = null; route(); scrollTop(); },
+  'prac-exit': () => { const P = sub && sub.practice; if (P && P.k > 0 && P.k < P.q.length) { roundMinutes(P); save(); } const b = P && P.back; sub = b ? { rule: b } : null; X = null; route(); scrollTop(); },
   per: d => { sub = { per: +d.p }; route(); },
   pset: d => { st.profile[d.k] = d.num === 'true' ? +d.v : d.v; save(); route(); },
   install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; route(); },
@@ -2003,10 +2011,19 @@ const A = {
 };
 
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
-  const fn = A[el.dataset.a] || (window.Tutor && Tutor.A[el.dataset.a]); if (!fn) return;
-  e.preventDefault(); fn(el.dataset, el, e);
+  const el = e.target.closest('[data-a]');
+  const fn = el && !el.disabled && (A[el.dataset.a] || (window.Tutor && Tutor.A[el.dataset.a]));
+  if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
+  iosVoiceUnlock();
 });
+/* iPhone: a voz só toca depois de uma fala começada dentro de um toque. Uma fala muda no primeiro
+   toque libera as próximas, inclusive as que tocam em sequência (diálogo, teste de nível). */
+let voiceUnlocked = false;
+function iosVoiceUnlock() {
+  if (!IOS || voiceUnlocked || !TTS.ok || Rec.sr) return;
+  voiceUnlocked = true;
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.rate = 1; TTS.keep.push(u); u.onend = u.onerror = () => { TTS.keep = TTS.keep.filter(x => x !== u); }; speechSynthesis.speak(u); } catch (e) {}
+}
 document.addEventListener('submit', async e => {
   const f = e.target.closest('form[data-f]'); if (!f) return;
   e.preventDefault(); if (busy) return;
