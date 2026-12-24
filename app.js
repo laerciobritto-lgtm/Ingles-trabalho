@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -206,11 +206,11 @@ function pickVoice0(sex, who) {
   return { v, pitch: sex === vsx ? 1 : sex === 'm' ? 0.85 : 1.15 };
 }
 /* ---------- velocidade: um só cálculo para o app todo ----------
-   Ajustes guarda a velocidade (Devagar 0,75 · Normal 0,9 · Natural 1,1). "Mais devagar" é 75% dela.
+   A velocidade vem do seletor (0,5x a 1x), no canto das telas com áudio e em Ajustes.
    No Android, as vozes que vêm da internet ignoram a velocidade. Por isso o app testa as vozes em
    silêncio (volume zero) no primeiro toque: mede quanto uma frase demora em velocidade 1 e 0,6.
    Se a duração muda, a voz respeita a velocidade e passa a ser a preferida. Se nenhuma respeita,
-   o "Mais devagar" fala em pedaços com pausas, e Ajustes explica como baixar a voz no celular. */
+   a voz do aparelho (só para o que não tem gravação) fala em pedaços com pausas, e Ajustes explica como baixar a voz no celular. */
 const SPEEDS = [[0.5, '0,5x'], [0.6, '0,60x'], [0.75, '0,75x'], [1, '1x']];
 /* velocidade escolhida pelo aluno (1 = a velocidade natural da gravação). Quem tinha a escolha antiga
    (Devagar 0,75 · Normal 0,9 · Natural 1,1, para a voz do aparelho) recebe o valor mais próximo. */
@@ -813,7 +813,7 @@ function renderLevel() {
   } else if (OB.i < T.listen.length) {
     const q = T.listen[OB.i]; if (!OB.opts) OB.opts = shuffle(q.opts.map((t, k) => ({ t, k })));
     body = '<p class="muted small">Pergunta ' + (OB.i + 1) + ' de ' + total + '</p><h2>Ouça e escolha o que a frase quer dizer</h2>' +
-      '<div class="row mt"><button class="btn soft" data-a="say" data-t="' + esc(q.en) + '">' + ICON.play + 'Ouvir a frase</button><button class="btn ghost" data-a="say" data-t="' + esc(q.en) + '" data-slow="1">' + ICON.slow + 'Mais devagar</button></div>' +
+      '<div class="row mt"><button class="btn soft" data-a="say" data-t="' + esc(q.en) + '">' + ICON.play + 'Ouvir a frase</button></div>' +
       '<div class="opts mt">' + OB.opts.map(o => '<button class="opt ' + (OB.pick != null ? (o.k === 0 ? 'ok' : o.k === OB.pick ? 'bad' : '') : '') + '" data-a="lvl-pick" data-k="' + o.k + '" ' + (OB.pick != null ? 'disabled' : '') + '>' + esc(o.t) + '</button>').join('') + '</div>' +
       (OB.pick != null ? '<button class="btn full mt" data-a="lvl-next">Próxima</button>' : '');
   } else {
@@ -1205,7 +1205,7 @@ function renderPraticar() {
   const h = '<div class="top"><h1 style="margin:0">Praticar</h1></div><p class="muted">Treine uma habilidade de cada vez, quando quiser. Tudo conta para a meta do dia.</p>' +
     card('vocabulario', ICON.abc, 'Vocabulário', 'Palavras do trabalho, com áudio e exemplos', wt + ' palavras · ' + wm + ' dominadas') +
     card('fala', ICON.mic, 'Fala', 'Repita frases, diga em inglês e responda perguntas', faT ? faT + (faT === 1 ? ' frase falada' : ' frases faladas') + (pr.n ? ' · nota média ' + Math.round(pr.s / pr.n) : '') : 'Nota de pronúncia de 0 a 100') +
-    card('escuta', ICON.ear, 'Escuta', 'Ouça frases e conversas e mostre o que entendeu', esT ? (es.r || 0) + ' acertos em ' + esT : 'Áudio com velocidade normal ou mais devagar') +
+    card('escuta', ICON.ear, 'Escuta', 'Ouça frases e conversas e mostre o que entendeu', esT ? (es.r || 0) + ' acertos em ' + esT : 'Áudio na velocidade que você escolher') +
     card('gramatica', ICON.book, 'Gramática', 'Todas as regras, do básico à conversação', seen + ' de ' + C.rules.length + ' regras vistas');
   shell(h);
 }
@@ -1350,7 +1350,7 @@ function renderFalaRound(F) {
   const it = F.q[F.k], done = F.P && F.P.phase === 'done';
   const enCard = '<div class="card soft mt"><div class="small muted">Em inglês</div><div class="row"><div class="en grow" style="font-size:20px">' + esc(it.en) + '</div><button class="ib" data-a="fa-play" aria-label="Ouvir">' + ICON.play + '</button></div><div class="pt">' + esc(it.pt) + '</div></div>';
   if (F.m === 'rep') {
-    h += '<h2>Ouça e repita</h2>' + enCard.replace(' soft mt', ' mt') + '<div class="row mt"><button class="btn ghost" data-a="fa-play" data-slow="1">' + ICON.slow + 'Mais devagar</button></div>' + pronBlock(it.en, F.P, 'fala');
+    h += '<h2>Ouça e repita</h2>' + enCard.replace(' soft mt', ' mt') + pronBlock(it.en, F.P, 'fala');
   } else if (F.m === 'diga') {
     h += '<h2>Diga em inglês</h2><p class="big">' + esc(it.pt) + '</p>' + (done || F.show ? enCard : '<button class="link" data-a="fa-show" style="padding:0">Ver a frase em inglês</button>') + pronBlock(it.en, F.P, 'fala');
   } else {
@@ -1378,7 +1378,7 @@ function renderEscuta() {
   if (sub && sub.es) return renderEscutaRound(sub.es);
   const tk = prTrack(), es = sumDaysKey('es'), tot = (es.r || 0) + (es.w || 0);
   const mode = (m, t, d) => '<button class="pcard" data-a="es-start" data-m="' + m + '"><span class="pt2"><b>' + t + '</b><span>' + d + '</span></span>' + ICON.next.replace('<svg', '<svg width="22" height="22"') + '</button>';
-  let h = '<div class="top">' + backTo('praticar', 'Praticar') + '</div><h1>Escuta</h1><p class="muted">Treine o ouvido com frases e conversas de trabalho. Você pode ouvir de novo ou mais devagar quantas vezes quiser.</p>' +
+  let h = '<div class="top">' + backTo('praticar', 'Praticar') + '</div><h1>Escuta</h1><p class="muted">Treine o ouvido com frases e conversas de trabalho. Você pode ouvir de novo quantas vezes quiser e escolher a velocidade no botão do canto da tela.</p>' +
     '<h3 class="mt2">Nível do áudio</h3>' + trackChips(tk) +
     mode('ouvi', 'O que você ouviu?', 'Ouça uma frase e escolha a que foi falada.') +
     mode('sent', 'Qual é o sentido?', 'Ouça e escolha a tradução certa.') +
@@ -1418,7 +1418,7 @@ function renderEscutaRound(E) {
     return shell(h);
   }
   const Q = E.q[E.k], it = Q.it, ans = E.pick != null || E.res[E.k] != null;
-  const ctl = (lbl) => '<div class="center"><button class="mic" data-a="es-play" aria-label="' + lbl + '">' + ICON.play + '</button><p class="muted">' + lbl + '</p></div><div class="row" style="justify-content:center"><button class="btn ghost" data-a="es-play" data-slow="1">' + ICON.slow + 'Mais devagar</button></div>';
+  const ctl = (lbl) => '<div class="center"><button class="mic" data-a="es-play" aria-label="' + lbl + '">' + ICON.play + '</button><p class="muted">' + lbl + '</p></div>';
   if (E.m === 'dial') {
     h += '<h2>' + (E.k === 0 ? 'Ouça a conversa' : 'Mais uma pergunta') + '</h2><p class="muted">' + esc(E.lesson.title) + '</p>' +
       (E.playing ? '<div class="center"><button class="mic rec" data-a="es-stop" aria-label="Parar">' + ICON.stop + '</button><p class="muted">Tocando a conversa…</p></div>' : ctl(E.heard ? 'Ouvir a conversa de novo' : 'Ouvir a conversa'));
@@ -1546,8 +1546,8 @@ function speedNote() {
   if (!f && !m) t = 'Este aparelho não informou nenhuma voz em inglês.';
   else {
     t = 'Voz feminina' + (f && f.name ? ' (' + f.name + ')' : '') + ': ' + word(f) + '. Voz masculina' + (m && m.name ? ' (' + m.name + ')' : '') + ': ' + word(m) + '.';
-    if ((f && f.ok === false) || (m && m.ok === false)) t += ' Onde a voz ignora a velocidade, as velocidades soam iguais e o Mais devagar usa pausas entre os trechos. Para mudar de verdade, baixe as vozes em inglês no celular: Configurações > Acessibilidade > Texto para fala > Mecanismo Google > Instalar dados de voz > Inglês (Estados Unidos). Depois toque em Testar as vozes de novo.';
-    else if (f && f.ok === true && (!m || m.ok === true)) t += ' A velocidade e o Mais devagar valem também nessa voz.';
+    if ((f && f.ok === false) || (m && m.ok === false)) t += ' Onde a voz ignora a velocidade, as velocidades soam iguais. Para mudar de verdade, baixe as vozes em inglês no celular: Configurações > Acessibilidade > Texto para fala > Mecanismo Google > Instalar dados de voz > Inglês (Estados Unidos). Depois toque em Testar as vozes de novo.';
+    else if (f && f.ok === true && (!m || m.ok === true)) t += ' A velocidade vale também nessa voz.';
     if (calBusy) t = 'Testando as vozes do celular em silêncio…';
   }
   if (AUD.idx) t = 'As frases do app têm áudio gravado, então a velocidade muda em qualquer celular. A voz do aparelho só fala o que não tem gravação, como o texto livre do Traduzir. ' + t;
@@ -1567,7 +1567,7 @@ function renderSettings() {
     '<p class="small muted" style="margin-top:8px">Nesta versão de teste, o lembrete aparece quando você abre o app depois desse horário.</p>' +
     '<h3 class="mt">Velocidade do áudio</h3>' + ((p.speed = curSpeed()), seg('speed', SPEEDS)) + '<p class="small muted" style="margin-top:8px">Vale para todo o app. Nas telas com áudio, o botão de velocidade no canto da tela muda na hora, como no YouTube.</p>' + speedNote() +
     '<h3 class="mt">Sotaque</h3>' + seg('accent', [['en-US', 'Americano'], ['en-GB', 'Britânico']]) +
-    '<div class="row mt"><button class="btn ghost" data-a="tts-test">' + ICON.play + 'Testar o áudio</button><button class="btn ghost" data-a="tts-test" data-slow="1">' + ICON.slow + 'Testar mais devagar</button></div>' +
+    '<div class="row mt"><button class="btn ghost" data-a="tts-test">' + ICON.play + 'Testar o áudio</button></div>' +
     (IOS ? '<p class="small muted mt">Não ouviu nada no iPhone? Aumente o volume pelos botões laterais enquanto o áudio toca, tire o modo silencioso (chave na lateral ou botão de Ação) e confira se não há fone Bluetooth conectado. Depois toque em Testar o áudio de novo.</p>' : '') +
     (TTS.log.length ? '<div class="card soft mt"><div class="small muted">O que o aparelho respondeu (' + TTS.voices.filter(v => /^en/i.test(v.lang)).length + ' vozes em inglês)</div><pre class="small" style="white-space:pre-wrap;margin:6px 0 0;font:inherit">' + esc(TTS.log.slice(-12).join('\n')) + '</pre></div>' : '') + '</div>' +
     micTestHtml() +
@@ -1675,7 +1675,6 @@ function renderSession() {
   if (s === 'ouvir') {
     h += '<h1 class="step-title">Ouça a conversa</h1><p class="muted">' + esc(l.title) + '. Ouça antes de ler. Meta: ' + tgt + ' min.</p>' +
       '<div class="row"><button class="btn" data-a="dlg-play">' + ICON.play + (sb.playing >= 0 ? 'Tocando…' : 'Ouvir a conversa') + '</button>' +
-      '<button class="btn ' + (sb.slow ? 'soft' : 'ghost') + '" data-a="dlg-slow" aria-pressed="' + sb.slow + '">' + ICON.slow + 'Mais devagar</button>' +
       '<button class="btn ' + (sb.show ? 'soft' : 'ghost') + '" data-a="dlg-show" aria-pressed="' + sb.show + '">' + ICON.eye + (sb.show ? 'Esconder texto' : 'Mostrar texto') + '</button></div><div class="lines">';
     l.lines.forEach((ln, i) => {
       h += '<div class="ln ' + (sb.playing === i ? 'play' : '') + '"><span class="who ' + (ln.s === 'B' ? 'b' : '') + '">' + ln.s + '</span><div>';
@@ -1701,7 +1700,7 @@ function renderSession() {
   } else if (s === 'repetir') {
     const i = sb.list[sb.k], ln = l.lines[i];
     h += '<h1 class="step-title">Repita junto</h1><p class="muted">Frase ' + (sb.k + 1) + ' de ' + sb.list.length + '. Ouça, depois grave a sua voz. A gravação é apagada quando você passa para a próxima.</p>' +
-      '<div class="card"><p class="big">' + esc(ln.en) + '</p><p class="muted">' + esc(ln.pt) + '</p><div class="row"><button class="btn soft" data-a="rep-say" data-i="' + i + '">' + ICON.play + 'Ouvir</button><button class="btn ghost" data-a="rep-say" data-i="' + i + '" data-slow="1">' + ICON.slow + 'Mais devagar</button></div></div>' +
+      '<div class="card"><p class="big">' + esc(ln.en) + '</p><p class="muted">' + esc(ln.pt) + '</p><div class="row"><button class="btn soft" data-a="rep-say" data-i="' + i + '">' + ICON.play + 'Ouvir</button></div></div>' +
       pronBlock(ln.en, sb.P, 'rep');
     foot = '<button class="btn" data-a="rep-next">' + (sb.k + 1 < sb.list.length ? 'Próxima frase' : 'Continuar') + '</button>';
   } else if (s === 'gramatica') {
@@ -2020,7 +2019,6 @@ const A = {
   'vc-en': d => { const sb = S.sub; sb.bad = null; sb.selE = +d.i; speak(S.lesson.vocab[+d.i][0]); vcCheck(); },
   'vc-pt': d => { const sb = S.sub; sb.bad = null; sb.selP = +d.i; vcCheck(); },
   'dlg-play': () => { if (S.sub.playing >= 0) { stopSpeak(); S.sub.playing = -1; route(); } else { playDialog().then(() => { if (S && S.sub && S.steps[S.i] === 'ouvir') route(); }); route(); } },
-  /* ligar o Mais devagar já toca a conversa devagar, para o toque ter efeito na hora */
   'dlg-slow': () => { S.sub.slow = !S.sub.slow; stopSpeak(); S.sub.playing = -1; if (S.sub.slow) { playDialog().then(() => { if (S && S.sub && S.steps[S.i] === 'ouvir') route(); }); } route(); },
   'dlg-show': () => { S.sub.show = !S.sub.show; route(); },
   'ln-play': d => { stopSpeak(); const ln = S.lesson.lines[+d.i]; S.sub.playing = +d.i; markPlaying(); speak(ln.en, { slow: S.sub.slow, who: ln.s, sex: (S.lesson.voices || {})[ln.s] }).then(() => { if (S && S.sub) { S.sub.playing = -1; markPlaying(); } }); },

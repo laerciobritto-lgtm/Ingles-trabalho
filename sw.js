@@ -1,5 +1,5 @@
 /* Guarda o app no aparelho para abrir rápido e funcionar sem internet. */
-const CACHE = 'ingles-v0.7.0';
+const CACHE = 'ingles-v0.7.1';
 const FILES = ['./', 'index.html', 'app.css', 'firebase-config.js', 'content.js', 'auth.js', 'tutor.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 /* as gravações das frases ficam num cache próprio, que não é apagado a cada versão nova:
