@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const C = window.CONTENT;
-const VERSION = '0.6.9';
+const VERSION = '0.7.0';
 const INTERVALS = [1, 3, 7, 15];
 const STEPS = { ouvir: ['Ouvir', 3], vocab: ['Palavras', 2], repetir: ['Repetir', 5], gramatica: ['Gramática', 4], idavolta: ['Ida e volta', 4], revisao: ['Revisão', 4] };
 
@@ -211,11 +211,21 @@ function pickVoice0(sex, who) {
    silêncio (volume zero) no primeiro toque: mede quanto uma frase demora em velocidade 1 e 0,6.
    Se a duração muda, a voz respeita a velocidade e passa a ser a preferida. Se nenhuma respeita,
    o "Mais devagar" fala em pedaços com pausas, e Ajustes explica como baixar a voz no celular. */
-const RATES = [[0.75, 'Devagar'], [0.9, 'Normal'], [1.1, 'Natural']];
+const SPEEDS = [[0.5, '0,5x'], [0.6, '0,60x'], [0.75, '0,75x'], [1, '1x']];
+/* velocidade escolhida pelo aluno (1 = a velocidade natural da gravação). Quem tinha a escolha antiga
+   (Devagar 0,75 · Normal 0,9 · Natural 1,1, para a voz do aparelho) recebe o valor mais próximo. */
+function curSpeed() {
+  /* no máximo 1x: o aluno pediu só para desacelerar. Quem tinha 1,25x ou 1,5x guardado volta para 1x */
+  const s = st ? +st.profile.speed : 0;
+  if (s >= 0.5) return Math.min(1, s);
+  const r = st ? +st.profile.rate : 0.9;
+  return r <= 0.8 ? 0.75 : 1;
+}
+const speedLabel = v => (SPEEDS.find(x => x[0] === v) || [v, String(v).replace('.', ',') + 'x'])[1];
 const vkey = v => v ? (v.voiceURI || v.name) : '';
 const isNetVoice = v => !!v && (v.localService === false || /-network/i.test((v.name || '') + ' ' + (v.voiceURI || '')));
 TTS.cal = (() => { try { return JSON.parse(localStorage.getItem('tts-cal') || '{}'); } catch (e) { return {}; } })();
-const baseRate = () => { const r = st ? +st.profile.rate : 0.9; return r > 0.4 && r < 2 ? r : 0.9; };
+const baseRate = () => Math.round(0.9 * curSpeed() * 100) / 100;
 function rateFor(slow) { const r = Math.round(baseRate() * (slow ? 0.75 : 1) * 100) / 100; return IOS ? Math.max(0.6, r) : r; }
 const slowRate = () => rateFor(true);
 /* true, false ou null (ainda não testada) */
@@ -311,14 +321,85 @@ function slowChunks(text) {
   /* uma palavra sozinha vai junto com o pedaço anterior, para não soar picado demais */
   return out.reduce((a, c) => { if (a.length && !c.includes(' ') && !/[,;:.!?]$/.test(a[a.length - 1])) a[a.length - 1] += ' ' + c; else a.push(c); return a; }, []);
 }
+/* ---------- áudio gravado: as frases do conteúdo vêm prontas, em mp3, nas duas vozes e nos dois
+   sotaques (voz Kokoro, licença Apache 2.0). Assim a velocidade muda de verdade em qualquer celular,
+   como no YouTube: o navegador acelera ou desacelera o arquivo sem mudar o tom da voz. A voz do
+   aparelho fica só para o que não tem gravação, como o texto livre do Traduzir. ---------- */
+const AUD = { idx: null, el: null, blobs: new Map(), tok: 0, cur: null, ok: typeof Audio !== 'undefined' && typeof fetch === 'function' && typeof URL !== 'undefined' && !!URL.createObjectURL };
+const akey = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); };
+function loadAudioIndex() {
+  if (!AUD.ok || AUD.idx || AUD.loading) return; AUD.loading = true;
+  fetch('audio/index.json').then(r => r.ok ? r.json() : null).then(j => {
+    if (j && j.voices) { AUD.idx = {}; Object.keys(j.voices).forEach(v => { AUD.idx[v] = new Set(j.voices[v]); }); }
+  }).catch(() => {}).then(() => { AUD.loading = false; });
+}
+if (AUD.ok) loadAudioIndex();
+function audEl() {
+  if (!AUD.el) { const a = document.createElement('audio'); a.setAttribute('playsinline', ''); a.preload = 'auto'; AUD.el = a; }
+  return AUD.el;
+}
+/* qual gravação tocar: sotaque escolhido, voz do sexo da pessoa que fala (feminina se não houver) */
+function clipFor(text, sex) {
+  if (!AUD.idx) return null;
+  const acc = (st ? st.profile.accent : 'en-US').toLowerCase() === 'en-gb' ? 'gb' : 'us', k = akey(text);
+  const tryV = v => AUD.idx[v] && AUD.idx[v].has(k) ? { v, k, url: 'audio/' + v + '/' + k + '.mp3' } : null;
+  return (sex === 'm' && tryV(acc + '-m')) || tryV(acc + '-f') || (sex !== 'm' && tryV(acc + '-m')) || null;
+}
+function clipBlob(c) {
+  if (AUD.blobs.has(c.url)) return AUD.blobs.get(c.url);
+  const p = fetch(c.url).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.blob(); }).then(b => URL.createObjectURL(b));
+  p.catch(() => AUD.blobs.delete(c.url));
+  AUD.blobs.set(c.url, p);
+  if (AUD.blobs.size > 80) { const old = AUD.blobs.keys().next().value; const op = AUD.blobs.get(old); AUD.blobs.delete(old); op.then(u => { try { URL.revokeObjectURL(u); } catch (e) {} }).catch(() => {}); }
+  return p;
+}
+/* busca antes a próxima fala de um diálogo, para não ter espera entre as falas */
+function prefetchClip(text, sex) { const c = clipFor(text, sex); if (c) clipBlob(c).catch(() => {}); }
+const setRate = (a, r) => { a.playbackRate = r; a.defaultPlaybackRate = r; try { a.preservesPitch = true; a.webkitPreservesPitch = true; a.mozPreservesPitch = true; } catch (e) {} };
+/* toca a gravação. Responde 'ok', 'parado' ou 'falhou' (aí o app usa a voz do aparelho) */
+function playClip(c, o) {
+  const my = ++AUD.tok, a = audEl(), rate = Math.max(0.5, Math.min(1, curSpeed() * (o.slow ? 0.75 : 1)));
+  /* ainda dentro do toque: libera o tocador antes de buscar o arquivo, senão o celular pode bloquear */
+  if (!AUD.unlocked) { try { a.src = SILENT_WAV; const p0 = a.play(); if (p0 && p0.then) p0.then(() => { AUD.unlocked = true; }, () => {}); } catch (e) {} }
+  AUD.cur = { slow: !!o.slow };
+  return clipBlob(c).then(url => new Promise(res => {
+    if (my !== AUD.tok) { res('parado'); return; }
+    let done = false, timer = 0;
+    const fin = r => { if (done) return; done = true; clearTimeout(timer); a.onended = a.onerror = a.onpause = null; if (my === AUD.tok) AUD.cur = null; res(r); };
+    a.onended = () => { ttsLog('terminou'); fin('ok'); };
+    a.onerror = () => { ttsLog('erro ao tocar a gravação'); fin('falhou'); };
+    try { a.pause(); } catch (e) {}
+    a.src = url; setRate(a, rate);
+    const started = () => {
+      setRate(a, rate); ttsLog('começou: gravação ' + c.v + ' em ' + speedLabel(Math.round(rate * 100) / 100));
+      a.onpause = () => { if (!a.ended) fin('parado'); };
+      const d = isFinite(a.duration) && a.duration > 0 ? a.duration : 8;
+      timer = setTimeout(() => fin('ok'), (d / rate) * 1000 + 3000);
+    };
+    let p; try { p = a.play(); } catch (e) { p = null; }
+    if (p && p.then) p.then(started, () => fin('falhou')); else fin('falhou');
+  }), () => 'falhou');
+}
+function stopClip() { AUD.tok++; AUD.cur = null; if (AUD.el) { try { AUD.el.onpause = null; AUD.el.pause(); } catch (e) {} } }
+/* muda a velocidade do áudio que está tocando agora, sem recomeçar a frase */
+function liveSpeed() { if (AUD.el && AUD.cur && !AUD.el.paused) setRate(AUD.el, Math.max(0.5, Math.min(1, curSpeed() * (AUD.cur.slow ? 0.75 : 1)))); }
 let calLater = null;
 function calSoon() { clearTimeout(calLater); calLater = setTimeout(() => { let b = false; try { b = speechSynthesis.speaking || speechSynthesis.pending; } catch (e) {} if (!b) calVoices(); else calSoon(); }, 4000); }
 async function speak(text, o) {
   o = o || {};
-  if (!TTS.ok) return false;
+  const clip = AUD.ok ? clipFor(text, o.sex || (o.who === 'B' ? 'm' : 'f')) : null;
+  if (!TTS.ok && !clip) return false;
   iosAudioOn();
-  calSoon();
   const tok = TTS.token, my = ++TTS.seq, live = () => tok === TTS.token && my === TTS.seq;
+  if (clip) {
+    try { if (TTS.ok && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {}
+    ttsLog('tocar gravação ' + clip.v + (o.slow ? ' mais devagar' : ''));
+    const r = await playClip(clip, o);
+    if (r !== 'falhou' || !live()) return r === 'ok';
+    if (!TTS.ok) return false;
+    ttsLog('a gravação não tocou; usando a voz do aparelho');
+  }
+  calSoon();
   /* parar um áudio e começar outro no mesmo instante faz o Android ignorar o novo */
   let busy = calBusy; try { busy = busy || speechSynthesis.speaking || speechSynthesis.pending; } catch (e) {}
   if (busy) { try { speechSynthesis.cancel(); } catch (e) {} await new Promise(r => setTimeout(r, 150)); if (!live()) return false; }
@@ -337,7 +418,7 @@ async function speak(text, o) {
   if (!ok) toast('O áudio devagar não tocou neste aparelho. Em Ajustes, Testar o áudio mostra o motivo.');
   return ok;
 }
-function stopSpeak() { TTS.token++; try { if (TTS.ok) speechSynthesis.cancel(); } catch (e) {} }
+function stopSpeak() { TTS.token++; stopClip(); try { if (TTS.ok) speechSynthesis.cancel(); } catch (e) {} }
 
 /* ---------- microfone: reconhecimento de fala e gravação que só fica na memória ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -846,11 +927,28 @@ async function pronGo(target, holder) {
 function pronStop() { if (Rec.srKill) Rec.srKill(); else if (Rec.sr) { try { Rec.sr.stop(); } catch (e) {} } if (Rec.stopWait) { const f = Rec.stopWait; Rec.stopWait = null; f(); } }
 
 /* ---------- telas principais ---------- */
+/* ---------- velocidade na própria tela: um botão "1x" no canto, como no YouTube ---------- */
+const AUDIO_BTN = '[data-a="say"],[data-a="ln-play"],[data-a="dlg-play"],[data-a="dlg-slow"],[data-a="fa-play"],[data-a="es-play"],[data-a="es-say"],[data-a="rep-say"],[data-a="word"],[data-a="vc-en"],[data-a="tts-test"],[data-a="tr-say"],[data-a="tr-say-c"],[data-a="lvl-replay"]';
+let spdOpen = false;
+function spdPill() {
+  const old = document.getElementById('spd'); if (old) old.remove();
+  const has = !!document.querySelector(AUDIO_BTN); document.body.classList.toggle('has-spd', has);
+  if (!has) { spdOpen = false; return; }
+  const foot = document.querySelector('.foot'), tabs = document.querySelector('.tabs');
+  const bottom = (foot ? foot.offsetHeight : tabs ? tabs.offsetHeight : 0) + 12;
+  const cur = curSpeed(), d = document.createElement('div');
+  d.id = 'spd'; d.className = 'spd' + (spdOpen ? ' open' : ''); d.style.bottom = 'calc(' + bottom + 'px + ' + (foot || tabs ? '0px' : 'env(safe-area-inset-bottom)') + ')';
+  d.innerHTML = (spdOpen ? '<div class="spdm" role="group" aria-label="Velocidade do áudio"><div class="small muted">Velocidade do áudio</div>' +
+    SPEEDS.map(x => '<button data-a="spd" data-v="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + (x[0] === 1 ? ' <span class="small muted">normal</span>' : '') + '</button>').join('') + '</div>' : '') +
+    '<button class="spdb" data-a="spd-open" aria-expanded="' + spdOpen + '" aria-label="Velocidade do áudio: ' + speedLabel(cur) + '">' + ICON.slow + '<b>' + speedLabel(cur) + '</b></button>';
+  document.body.appendChild(d);
+}
+function paint(h) { app().innerHTML = h; spdPill(); }
 function shell(content) {
   const T = [['hoje', 'Hoje', ICON.home], ['frases', 'Frases', ICON.list], ['praticar', 'Praticar', ICON.prat], ['traduzir', 'Traduzir', ICON.trans], ['progresso', 'Progresso', ICON.chart], ['ajustes', 'Ajustes', ICON.gear]];
   if (asStudent) content = '<div class="notice blue"><div class="grow">Você está no app de estudo. <button class="link" data-a="tutor-back" style="padding:0">Voltar ao painel do tutor</button></div></div><div style="height:12px"></div>' + content;
-  app().innerHTML = '<main class="wrap">' + content + '</main><div class="tabs"><nav class="t6" aria-label="Menu principal">' +
-    T.map(t => '<a class="tab" href="#' + t[0] + '" ' + ((tab === t[0] || (t[0] === 'praticar' && PR_TABS.includes(tab))) ? 'aria-current="page"' : '') + '>' + t[2] + '<span>' + t[1] + '</span></a>').join('') + '</nav></div>';
+  paint('<main class="wrap">' + content + '</main><div class="tabs"><nav class="t6" aria-label="Menu principal">' +
+    T.map(t => '<a class="tab" href="#' + t[0] + '" ' + ((tab === t[0] || (t[0] === 'praticar' && PR_TABS.includes(tab))) ? 'aria-current="page"' : '') + '>' + t[2] + '<span>' + t[1] + '</span></a>').join('') + '</nav></div>');
 }
 /* aparência: claro, escuro ou igual ao aparelho; fica guardado só neste aparelho */
 const THEME_KEY = 'ingles-tema';
@@ -1448,10 +1546,11 @@ function speedNote() {
   if (!f && !m) t = 'Este aparelho não informou nenhuma voz em inglês.';
   else {
     t = 'Voz feminina' + (f && f.name ? ' (' + f.name + ')' : '') + ': ' + word(f) + '. Voz masculina' + (m && m.name ? ' (' + m.name + ')' : '') + ': ' + word(m) + '.';
-    if ((f && f.ok === false) || (m && m.ok === false)) t += ' Onde a voz ignora a velocidade, as três opções soam iguais e o Mais devagar usa pausas entre os trechos. Para mudar de verdade, baixe as vozes em inglês no celular: Configurações > Acessibilidade > Texto para fala > Mecanismo Google > Instalar dados de voz > Inglês (Estados Unidos). Depois toque em Testar as vozes de novo.';
-    else if (f && f.ok === true && (!m || m.ok === true)) t += ' As três opções e o Mais devagar valem em todo o app.';
+    if ((f && f.ok === false) || (m && m.ok === false)) t += ' Onde a voz ignora a velocidade, as velocidades soam iguais e o Mais devagar usa pausas entre os trechos. Para mudar de verdade, baixe as vozes em inglês no celular: Configurações > Acessibilidade > Texto para fala > Mecanismo Google > Instalar dados de voz > Inglês (Estados Unidos). Depois toque em Testar as vozes de novo.';
+    else if (f && f.ok === true && (!m || m.ok === true)) t += ' A velocidade e o Mais devagar valem também nessa voz.';
     if (calBusy) t = 'Testando as vozes do celular em silêncio…';
   }
+  if (AUD.idx) t = 'As frases do app têm áudio gravado, então a velocidade muda em qualquer celular. A voz do aparelho só fala o que não tem gravação, como o texto livre do Traduzir. ' + t;
   return '<p class="small muted" style="margin-top:8px">' + esc(t) + '</p><button class="link small" data-a="tts-cal" style="padding:0">Testar as vozes de novo</button>';
 }
 function renderSettings() {
@@ -1466,7 +1565,7 @@ function renderSettings() {
     '<div class="sec">Prática</div><div class="card"><h3>Meta diária</h3>' + seg('goal', [[10, '10 min'], [20, '20 min'], [30, '30 min']]) +
     '<h3 class="mt">Horário do lembrete</h3><input class="in" type="time" value="' + esc(p.reminder) + '" data-ch="reminder" aria-label="Horário do lembrete" style="max-width:200px">' +
     '<p class="small muted" style="margin-top:8px">Nesta versão de teste, o lembrete aparece quando você abre o app depois desse horário.</p>' +
-    '<h3 class="mt">Velocidade do áudio</h3>' + seg('rate', RATES) + speedNote() +
+    '<h3 class="mt">Velocidade do áudio</h3>' + ((p.speed = curSpeed()), seg('speed', SPEEDS)) + '<p class="small muted" style="margin-top:8px">Vale para todo o app. Nas telas com áudio, o botão de velocidade no canto da tela muda na hora, como no YouTube.</p>' + speedNote() +
     '<h3 class="mt">Sotaque</h3>' + seg('accent', [['en-US', 'Americano'], ['en-GB', 'Britânico']]) +
     '<div class="row mt"><button class="btn ghost" data-a="tts-test">' + ICON.play + 'Testar o áudio</button><button class="btn ghost" data-a="tts-test" data-slow="1">' + ICON.slow + 'Testar mais devagar</button></div>' +
     (IOS ? '<p class="small muted mt">Não ouviu nada no iPhone? Aumente o volume pelos botões laterais enquanto o áudio toca, tire o modo silencioso (chave na lateral ou botão de Ação) e confira se não há fone Bluetooth conectado. Depois toque em Testar o áudio de novo.</p>' : '') +
@@ -1651,7 +1750,7 @@ function renderSession() {
   }
   h += '</main>';
   if (foot) h += '<div class="foot"><div class="in">' + foot + '</div></div>';
-  app().innerHTML = h;
+  paint(h);
 }
 function renderEnd() {
   const e = S.end;
@@ -1997,7 +2096,14 @@ const A = {
   weak: () => { const r = C.rules.filter(x => st.grammar[x.id] && st.grammar[x.id].wrong).sort((a, b) => (st.grammar[b.id].wrong / (st.grammar[b.id].right + st.grammar[b.id].wrong)) - (st.grammar[a.id].wrong / (st.grammar[a.id].right + st.grammar[a.id].wrong))).slice(0, 3); startPractice(r, false); },
   'prac-exit': () => { const P = sub && sub.practice; if (P && P.k > 0 && P.k < P.q.length) { roundMinutes(P); save(); } const b = P && P.back; sub = b ? { rule: b } : null; X = null; route(); scrollTop(); },
   per: d => { sub = { per: +d.p }; route(); },
-  pset: d => { st.profile[d.k] = d.num === 'true' ? +d.v : d.v; save(); route(); },
+  'spd-open': () => { spdOpen = !spdOpen; spdPill(); },
+  spd: d => {
+    const v = +d.v; if (!(v >= 0.5 && v <= 1)) return;
+    st.profile.speed = v; save(); liveSpeed(); spdOpen = false; spdPill();
+    if (tab === 'ajustes') route();
+    toast('Velocidade ' + speedLabel(v));
+  },
+  pset: d => { st.profile[d.k] = d.num === 'true' ? +d.v : d.v; save(); if (d.k === 'speed') liveSpeed(); route(); },
   install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; route(); },
   reload: () => location.reload(),
   'logout-now': async () => { try { await Auth.signOut(); } catch (e) {} user = null; st = null; S = null; acc = null; role = 'aluno'; asStudent = false; authMode = 'entrar'; history.replaceState(null, '', '#'); route(); },
@@ -2014,8 +2120,14 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
   const fn = el && !el.disabled && (A[el.dataset.a] || (window.Tutor && Tutor.A[el.dataset.a]));
   if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
-  iosVoiceUnlock();
+  iosVoiceUnlock(); audUnlock();
 });
+/* o celular só deixa um áudio tocar sozinho (como a próxima fala do diálogo) se ele já tocou num
+   toque. Um som mudo no primeiro toque libera o tocador das gravações. */
+function audUnlock() {
+  if (!AUD.ok || AUD.unlocked || AUD.cur || Rec.sr) return;
+  try { const a = audEl(); if (!a.paused) return; a.src = SILENT_WAV; setRate(a, 1); const p = a.play(); if (p && p.then) p.then(() => { AUD.unlocked = true; }, () => {}); } catch (e) {}
+}
 /* iPhone: a voz só toca depois de uma fala começada dentro de um toque. Uma fala muda no primeiro
    toque libera as próximas, inclusive as que tocam em sequência (diálogo, teste de nível). */
 let voiceUnlocked = false;

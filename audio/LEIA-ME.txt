@@ -1,0 +1,3 @@
+Gravações das frases do English at Work.
+Voz sintética Kokoro-82M (hexgrad), licença Apache 2.0, que permite uso comercial.
+Nome de cada arquivo: código da frase em inglês. Vozes: us-f, us-m (americano), gb-f, gb-m (britânico).
